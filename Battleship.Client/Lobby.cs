@@ -16,6 +16,7 @@ namespace Battleship.Client
     public partial class Lobby : UserControl
     {
         private bool isLoggedIn = false;
+        private bool _isLoggingOut = false;
         private joinRoom pnlJoinRoom;
         private Profile pnlProfile;
         private FlowLayoutPanel chatPanel;
@@ -128,6 +129,70 @@ namespace Battleship.Client
                     Console.WriteLine($"Lỗi giải mã tin nhắn: {ex.Message}");
                 }
             }
+            else if (packet.Type == PacketType.LogoutResponse)
+            {
+                try
+                {
+                    var res = packet.DeserializePayload<LogoutResponseDto>();
+                    if (this.IsDisposed || !this.IsHandleCreated) return;
+
+                    this.Invoke(new Action(() =>
+                    {
+                        if (res != null && res.Success)
+                        {
+                            string msg = string.IsNullOrWhiteSpace(res.Message)
+                                ? "Đăng xuất thành công!"
+                                : res.Message;
+                            PerformLocalLogout(msg);
+                        }
+                        else
+                        {
+                            _isLoggingOut = false;
+                            btnQuit.Enabled = true;
+                            string err = string.IsNullOrWhiteSpace(res?.Message)
+                                ? "Đăng xuất thất bại."
+                                : res.Message;
+                            MessageBox.Show(err, "Lỗi đăng xuất", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }));
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Lỗi giải mã LogoutResponse: {ex.Message}");
+                }
+            }
+        }
+
+        private void PerformLocalLogout(string message)
+        {
+            _isLoggingOut = false;
+            btnQuit.Enabled = true;
+
+            // 1. Xóa thông tin người chơi hiện tại
+            isLoggedIn = false;
+            PlayerProfile.CurrentUser = null; // Hoặc gọi PlayerProfile.Clear() nếu class bạn có hàm riêng
+
+            // 2. Đóng toàn bộ panel con đang mở (Profile, JoinRoom, RoomWait)
+            DeleteAccess();
+            Control roomWait = this.Controls["pnlRoomWait"];
+            if (roomWait != null)
+            {
+                this.Controls.Remove(roomWait);
+                roomWait.Dispose();
+            }
+
+            // 3. Xóa và ẩn khung chat cũ
+            if (chatPanel != null)
+            {
+                chatPanel.Controls.Clear();
+                chatPanel.Visible = false;
+            }
+            boxChat.Clear();
+
+            MessageBox.Show(message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            // 4. Bật lại popup đăng nhập ngay (xóa dòng này nếu bạn muốn ở lại Lobby mà không hiện popup)
+            CheckLogin();
         }
 
         public void CreateTransparentChatBox()
@@ -390,11 +455,51 @@ namespace Battleship.Client
             pnlProfile.BringToFront();
         }
 
-        private void btnQuit_Click(object sender, EventArgs e)
+        private async void btnQuit_Click(object sender, EventArgs e)
         {
-            Application.Exit();
-        }
+            if (PlayerProfile.CurrentUser == null)
+            {
+                MessageBox.Show("Bạn chưa đăng nhập!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
 
+            var confirm = MessageBox.Show(
+                "Bạn có chắc chắn muốn đăng xuất không?",
+                "Xác nhận đăng xuất",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm != DialogResult.Yes) return;
+
+            if (_isLoggingOut) return;
+            _isLoggingOut = true;
+            btnQuit.Enabled = false;
+
+            if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
+            {
+                try
+                {
+                    var logoutDto = new LogoutRequestDto
+                    {
+                        Username = PlayerProfile.Username
+                    };
+
+                    var packet = Packet.Create(PacketType.LogoutRequest, logoutDto);
+                    await NetworkManager.Instance.SendAsync(packet);
+                }
+                catch (Exception ex)
+                {
+                    _isLoggingOut = false;
+                    btnQuit.Enabled = true;
+                    MessageBox.Show($"Lỗi gửi yêu cầu đăng xuất: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+            else
+            {
+                // Đã mất kết nối thì vẫn xóa phiên cục bộ để không bị kẹt trạng thái đăng nhập
+                PerformLocalLogout("Đã đăng xuất cục bộ (không có kết nối máy chủ).");
+            }
+        }
         private void btnLeaderBoard_Click_1(object sender, EventArgs e)
         {
             DeleteAccess();
