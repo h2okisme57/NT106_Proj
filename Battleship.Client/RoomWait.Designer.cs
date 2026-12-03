@@ -57,6 +57,7 @@
             lblPlayer2Txt.Size = new Size(78, 25);
             lblPlayer2Txt.TabIndex = 1;
             lblPlayer2Txt.Text = "Player 2:";
+            lblPlayer2Txt.Click += lblPlayer2Txt_Click;
             // 
             // lblPlayer2Conddition
             // 

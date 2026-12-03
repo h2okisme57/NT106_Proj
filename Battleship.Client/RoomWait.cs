@@ -44,59 +44,73 @@ namespace Battleship.Client
 
         private void Applytheme()
         {
+            this.Size = new Size(680, 420);
             this.BackColor = Theme.BgBottom;
 
             lblLogo.AutoSize = false;
-            lblLogo.Location = new Point(22, 16);
-            lblLogo.Size = new Size(394, 34);
+            lblLogo.Location = new Point(26, 16);
+            lblLogo.Size = new Size(540, 34);
             lblLogo.TextAlign = ContentAlignment.MiddleLeft;
             lblLogo.Font = FontManager.GetFont(13f, FontStyle.Bold);
             lblLogo.ForeColor = Theme.Gold;
             lblLogo.BackColor = Color.Transparent;
 
+            // ===== PLAYER 1 (Card: X=26, Y=74, W=302, H=185) =====
+            lblPlayer1txt.AutoSize = false;
             lblPlayer1txt.Location = new Point(44, 92);
+            lblPlayer1txt.Size = new Size(266, 26);
             lblPlayer1txt.Font = FontManager.GetFont(9f, FontStyle.Bold);
             lblPlayer1txt.ForeColor = Theme.Muted;
             lblPlayer1txt.BackColor = Color.Transparent;
 
             lblPlayer1Username.AutoSize = false;
             lblPlayer1Username.Location = new Point(44, 124);
-            lblPlayer1Username.Size = new Size(190, 32);
+            lblPlayer1Username.Size = new Size(266, 58);
+            lblPlayer1Username.TextAlign = ContentAlignment.TopLeft;
             lblPlayer1Username.Font = FontManager.GetFont(10.5f, FontStyle.Bold);
             lblPlayer1Username.ForeColor = Theme.Gold;
             lblPlayer1Username.BackColor = Color.Transparent;
 
-            lblPlayer1Condition.Location = new Point(44, 170);
+            lblPlayer1Condition.AutoSize = false;
+            lblPlayer1Condition.Location = new Point(44, 198);
+            lblPlayer1Condition.Size = new Size(266, 32);
             lblPlayer1Condition.Font = FontManager.GetFont(9.5f, FontStyle.Bold);
             lblPlayer1Condition.ForeColor = Theme.Red;
             lblPlayer1Condition.BackColor = Color.Transparent;
 
-            lblPlayer2Txt.Location = new Point(293, 92);
+            // ===== PLAYER 2 (Card: X=352, Y=74, W=302, H=185) =====
+            lblPlayer2Txt.AutoSize = false;
+            lblPlayer2Txt.Location = new Point(370, 92);
+            lblPlayer2Txt.Size = new Size(266, 26);
             lblPlayer2Txt.Font = FontManager.GetFont(9f, FontStyle.Bold);
             lblPlayer2Txt.ForeColor = Theme.Muted;
             lblPlayer2Txt.BackColor = Color.Transparent;
 
             lblPlayer2Username.AutoSize = false;
-            lblPlayer2Username.Location = new Point(293, 124);
-            lblPlayer2Username.Size = new Size(190, 32);
+            lblPlayer2Username.Location = new Point(370, 124);
+            lblPlayer2Username.Size = new Size(266, 58);
+            lblPlayer2Username.TextAlign = ContentAlignment.TopLeft;
             lblPlayer2Username.Font = FontManager.GetFont(10.5f, FontStyle.Bold);
             lblPlayer2Username.ForeColor = Theme.Cyan;
             lblPlayer2Username.BackColor = Color.Transparent;
 
-            lblPlayer2Conddition.Location = new Point(293, 170);
+            lblPlayer2Conddition.AutoSize = false;
+            lblPlayer2Conddition.Location = new Point(370, 198);
+            lblPlayer2Conddition.Size = new Size(266, 32);
             lblPlayer2Conddition.Font = FontManager.GetFont(9.5f, FontStyle.Bold);
             lblPlayer2Conddition.ForeColor = Theme.Muted;
             lblPlayer2Conddition.BackColor = Color.Transparent;
 
-            btnOut.Location = new Point(429, 16);
+            // ===== NÚT ĐIỀU KHIỂN =====
+            btnOut.Location = new Point(580, 16);
             btnOut.Size = new Size(74, 34);
             Theme.StyleButton(btnOut, Theme.Red, Theme.RedDark, 9f);
 
-            btnReady.Location = new Point((this.Width - 170) / 2, 266);
-            btnReady.Size = new Size(170, 50);
+            btnReady.Location = new Point((this.Width - 190) / 2, 286);
+            btnReady.Size = new Size(190, 50);
             Theme.StyleButton(btnReady, Theme.Cyan, Theme.CyanDark, 11f);
 
-            btnKick.Location = new Point(392, 326);
+            btnKick.Location = new Point(544, 356);
             btnKick.Size = new Size(110, 36);
             Theme.StyleButton(btnKick, Theme.Red, Theme.RedDark, 9f);
         }
@@ -105,10 +119,9 @@ namespace Battleship.Client
         {
             base.OnPaint(e);
             Theme.DrawCrtBackground(e.Graphics, this.ClientRectangle);
-            Theme.DrawCard(e.Graphics, new Rectangle(26, 74, 224, 152));
-            Theme.DrawCard(e.Graphics, new Rectangle(275, 74, 224, 152));
+            Theme.DrawCard(e.Graphics, new Rectangle(26, 74, 302, 185));
+            Theme.DrawCard(e.Graphics, new Rectangle(352, 74, 302, 185));
         }
-
         private void SubscribeNetwork()
         {
             if (!_isSubscribed && NetworkManager.Instance != null)
@@ -580,5 +593,10 @@ namespace Battleship.Client
         private void lblPlayer2Username_Click(object sender, EventArgs e) { }
         private void lblPlayer1Condition_Click(object sender, EventArgs e) { }
         private void lblPlayer2Conddition_Click(object sender, EventArgs e) { }
+
+        private void lblPlayer2Txt_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

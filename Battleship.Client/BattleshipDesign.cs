@@ -402,10 +402,18 @@ namespace Battleship.Client
                 }
             };
 
-            // 4. Cập nhật số viên đạn còn lại lên TableShots
+            // 4. Cập nhật số viên đạn lên TableShots (bắt đầu là 1, bắn trúng tăng lên tối đa 5)
             EnemyBoard.OnRemainingShotsChanged += (remainingShots) =>
             {
-                UpdateShotsUI(remainingShots);
+                if (CurrentState != GameTurnState.MyTurn || remainingShots <= 0)
+                {
+                    _yellowShotsCount = 0;
+                    UpdateShotsUI(0);
+                    return;
+                }
+
+                _yellowShotsCount = Math.Min(BoardGame.ShotsPerTurn, BoardGame.ShotsPerTurn - remainingShots + 1);
+                UpdateShotsUI(_yellowShotsCount);
             };
 
             // 5. Chế độ Test: bắn xong một phát thì nạp lại để bắn tiếp
@@ -474,12 +482,15 @@ namespace Battleship.Client
                     if (lblShots != null) lblShots.Text = "Your turn";
                     StartTurnTimer(displaySeconds);
 
-                    _yellowShotsCount = isExtraTurn
-                        ? Math.Min(5, _yellowShotsCount + 1)
-                        : 1;
-
                     EnemyBoard.IsPlacementPhase = false;
-                    EnemyBoard.StartTurn(displaySeconds);
+                    if (!isExtraTurn)
+                    {
+                        EnemyBoard.StartTurn(displaySeconds);
+                    }
+
+                    _yellowShotsCount = EnemyBoard.RemainingShots > 0
+                        ? Math.Min(BoardGame.ShotsPerTurn, BoardGame.ShotsPerTurn - EnemyBoard.RemainingShots + 1)
+                        : 0;
                     UpdateShotsUI(_yellowShotsCount);
                     UpdateAllShipsConditionUI(EnemyBoard.PlayerShips, isEnemy: true);
                     break;
@@ -766,8 +777,8 @@ namespace Battleship.Client
                 }
             }
 
-            // Khi bắn trúng (chưa hết trận), Server không gửi TurnChange mà giữ lượt qua ShotResult.NextTurnUsername
-            // và đặt lại timer 30s; khi bắn hụt, Server gửi TurnChange (Reason=Miss) ngay sau đó.
+            // Khi bắn trúng (chưa hết trận), Server giữ lượt qua ShotResult.NextTurnUsername
+            // tối đa 5 phát mỗi lượt; khi bắn đủ 5 phát, BoardGame gửi TurnChange lên Server.
             if (result.IsHit && !string.IsNullOrWhiteSpace(result.NextTurnUsername))
             {
                 bool nextIsMyTurn = string.Equals(
@@ -775,10 +786,17 @@ namespace Battleship.Client
                     PlayerProfile.Username,
                     StringComparison.OrdinalIgnoreCase);
 
-                SetTurnState(
-                    nextIsMyTurn ? GameTurnState.MyTurn : GameTurnState.EnemyTurn,
-                    TurnDurationSeconds,
-                    isExtraTurn: nextIsMyTurn && isMyShot);
+                if (nextIsMyTurn && isMyShot && EnemyBoard.RemainingShots <= 0)
+                {
+                    SetTurnState(GameTurnState.EnemyTurn, TurnDurationSeconds);
+                }
+                else
+                {
+                    SetTurnState(
+                        nextIsMyTurn ? GameTurnState.MyTurn : GameTurnState.EnemyTurn,
+                        TurnDurationSeconds,
+                        isExtraTurn: nextIsMyTurn && isMyShot);
+                }
             }
         }
 
