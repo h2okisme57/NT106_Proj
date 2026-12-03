@@ -51,6 +51,8 @@ namespace Battleship.Client
 
             this.Load += Lobby_Load;
             boxChat.KeyDown += boxChat_KeyDown;
+
+            
         }
 
         private void Lobby_Load(object sender, EventArgs e)
@@ -83,7 +85,26 @@ namespace Battleship.Client
                     btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(100, 22, 46, 147);
                     btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 26, 25, 83);
                 }
+
             }
+            this.BeginInvoke(new Action(() =>
+            {
+                if (this.IsDisposed) return;
+
+                ShowNgrokDialog();
+
+                if (NetworkManager.Instance != null)
+                {
+                    NetworkManager.Instance.OnPacketReceived -= NetworkManager_OnPacketReceived;
+                    NetworkManager.Instance.OnPacketReceived += NetworkManager_OnPacketReceived;
+                }
+
+                // Nếu muốn mở luôn bảng đăng nhập ngay sau khi nối ngrok thành công:
+                if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
+                {
+                    CheckLogin();
+                }
+            }));
 
             // =========================================================
             // LẮNG NGHE TIN NHẮN CHAT TỪ NETWORKMANAGER
@@ -91,6 +112,26 @@ namespace Battleship.Client
             if (NetworkManager.Instance != null)
             {
                 NetworkManager.Instance.OnPacketReceived += NetworkManager_OnPacketReceived;
+            }
+        }
+
+        private void ShowNgrokDialog()
+        {
+            if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
+                return;
+
+            using (Form popup = new Form())
+            {
+                var ngrokPanel = new ucNgrokConnect();
+                ngrokPanel.Location = new Point(0, 0);
+
+                popup.Controls.Add(ngrokPanel);
+                popup.ClientSize = ngrokPanel.Size;
+                popup.FormBorderStyle = FormBorderStyle.None;
+                popup.StartPosition = FormStartPosition.CenterParent;
+                popup.BackColor = ngrokPanel.BackColor;
+
+                popup.ShowDialog(this.FindForm());
             }
         }
 

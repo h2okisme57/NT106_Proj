@@ -15,6 +15,10 @@ namespace Battleship.Client
         private TcpClient _client;
         private NetworkStream _stream;
         private CancellationTokenSource _receiveCts;
+        public static string ServerHost { get; set; } = "127.0.0.1";
+        public static int ServerPort { get; set; } = 8000;
+
+        
 
         // =======================================================
         // SỰ KIỆN: Phát tín hiệu mỗi khi nhận được Packet từ Server
@@ -219,6 +223,32 @@ namespace Battleship.Client
             _client?.Close();
             _stream = null;
             _client = null;
+        }
+
+
+        /// <summary>
+        /// Phân tích chuỗi đầu vào thành host và port. Nếu chỉ nhập số port, sẽ ghép với host ngrok mặc định.
+        /// </summary>
+        public static (string Host, int Port) ParseEndpoint(string rawInput, string defaultHost = "0.tcp.ap.ngrok.io")
+        {
+            string text = (rawInput ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(text))
+                return ("127.0.0.1", 8000);
+
+            // Nếu chỉ nhập số port (ví dụ: 14567) -> ghép với host ngrok mặc định
+            if (int.TryParse(text, out int onlyPort) && onlyPort > 0 && onlyPort <= 65535)
+                return (defaultHost, onlyPort);
+
+            if (!text.Contains("://"))
+                text = "tcp://" + text;
+
+            if (Uri.TryCreate(text, UriKind.Absolute, out Uri uri) && !string.IsNullOrEmpty(uri.Host))
+            {
+                int port = uri.Port > 0 ? uri.Port : 8000;
+                return (uri.Host, port);
+            }
+
+            throw new FormatException("Địa chỉ không hợp lệ (ví dụ: tcp://0.tcp.ap.ngrok.io:14567 hoặc 14567).");
         }
     }
 }
