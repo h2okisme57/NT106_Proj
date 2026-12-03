@@ -36,14 +36,17 @@ namespace Battleship.Client
         /// <summary>
         /// Mở kết nối TCP và thực hiện Bắt tay (Handshake) với Server
         /// </summary>
-        public async Task<bool> ConnectAsync(string ip = "127.0.0.1", int port = 8000)
+        public async Task<bool> ConnectAsync(string? ip = null, int? port = null)
         {
+            string targetHost = string.IsNullOrWhiteSpace(ip) ? ServerHost : ip.Trim();
+            int targetPort = (port.HasValue && port.Value > 0) ? port.Value : ServerPort;
+
             try
             {
                 if (IsConnected) return true;
 
                 _client = new TcpClient();
-                await _client.ConnectAsync(ip, port);
+                await _client.ConnectAsync(targetHost, targetPort);
                 _stream = _client.GetStream();
 
                 // Gọi HandshakeHelper chuẩn phía Client
@@ -51,13 +54,12 @@ namespace Battleship.Client
 
                 if (ack != null && ack.Accepted)
                 {
-                    Console.WriteLine($"[NetworkManager] Bắt tay thành công. SessionId: {ack.SessionId}");
+                    ServerHost = targetHost;
+                    ServerPort = targetPort;
+                    Console.WriteLine($"[NetworkManager] Bắt tay thành công ({targetHost}:{targetPort}). SessionId: {ack.SessionId}");
 
-                    // =======================================================
-                    // KHỞI ĐỘNG LUỒNG LẮNG NGHE SAU KHI BẮT TAY THÀNH CÔNG
-                    // =======================================================
                     _receiveCts = new CancellationTokenSource();
-                    _ = ReceiveLoopAsync(_receiveCts.Token); // Fire-and-forget task
+                    _ = ReceiveLoopAsync(_receiveCts.Token);
 
                     return true;
                 }
@@ -68,7 +70,7 @@ namespace Battleship.Client
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[NetworkManager] Lỗi kết nối: {ex.Message}");
+                Console.WriteLine($"[NetworkManager] Lỗi kết nối ({targetHost}:{targetPort}): {ex.Message}");
                 Disconnect();
                 return false;
             }

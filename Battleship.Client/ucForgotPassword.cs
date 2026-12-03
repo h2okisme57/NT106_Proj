@@ -145,7 +145,7 @@ namespace Battleship.Client
         private async Task<bool> EnsureConnectedAsync()
         {
             if (NetworkManager.Instance.IsConnected) return true;
-            return await NetworkManager.Instance.ConnectAsync("127.0.0.1", 8000);
+            return await NetworkManager.Instance.ConnectAsync();
         }
 
         // Bước 1: xin mã
