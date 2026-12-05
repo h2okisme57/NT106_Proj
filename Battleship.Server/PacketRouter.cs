@@ -36,7 +36,8 @@ public class PacketRouter
         PacketType.ForgotPasswordRequest,   // quên mật khẩu thì đương nhiên chưa đăng nhập được
         PacketType.ResetPasswordRequest,
         PacketType.Ping,
-        PacketType.Pong
+        PacketType.Pong,
+        PacketType.GetLeaderboardRequest
     };
 
     public async Task RouteAsync(ClientSession session, Packet packet)

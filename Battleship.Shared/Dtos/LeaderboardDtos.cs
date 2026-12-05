@@ -9,3 +9,10 @@ public class LeaderboardEntryDto
     public int Losses { get; set; }
     public int Score { get; set; }
 }
+
+public class LeaderboardResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public List<LeaderboardEntryDto> Entries { get; set; } = new();
+}

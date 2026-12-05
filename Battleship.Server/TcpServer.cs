@@ -87,6 +87,11 @@ public class TcpServer
             PacketType.GetFriendsRequest,
             friendHandler);
 
+        // Leaderboard Handler
+        _router.Register(
+            PacketType.GetLeaderboardRequest,
+            new LeaderboardHandler());
+
         // ========================================================
         // Đức - RoomHandler và Battleship Gameplay
         // ========================================================
