@@ -671,7 +671,7 @@ namespace Battleship.Server.Handlers
         // 10. XỬ LÝ TIMEOUT 30 GIÂY
         // ============================================================
 
-        private async Task HandleTurnTimeoutAsync(GameRoom room)
+        private async Task HandleTurnTimeoutAsync(GameRoom room, int expectedVersion)
         {
             TurnChangedDto? turnChanged = null;
 
@@ -680,7 +680,8 @@ namespace Battleship.Server.Handlers
 
             lock (room.RoomLock)
             {
-                if (room.State != RoomState.TurnBasedPlay ||
+                if (!room.IsTurnVersionCurrent(expectedVersion) ||
+                    room.State != RoomState.TurnBasedPlay ||
                     room.Player2 == null)
                 {
                     return;

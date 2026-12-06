@@ -14,7 +14,7 @@ Mọi gói tin đều bọc trong `Packet` (Framing 4-byte + AES-128-CBC).
 | 5 | `FireShotRequest` | `FireShotDto` | Client → Server | Server | Chỉ người đang giữ lượt gửi tọa độ `(X, Y)` với `0 <= X, Y <= 9`. |
 | 6 | `ShotResult` | `ShotResultDto` | Server → Client | **Cả 2 bên** | Báo kết quả phát bắn (`IsHit`, `IsSunk`, `SunkShipName`, `NextTurnUsername`). Bắn trúng (`IsHit = true`) giữ nguyên lượt; bắn hụt (`IsHit = false`) đổi lượt. |
 | 7 | `TurnChange` | `TurnChangedDto` | Server → Client | **Cả 2 bên** | Chỉ phát khi **đổi lượt**: do bắn hụt (`Reason = "Miss"`) hoặc hết 30 giây (`Reason = "Timeout"`). |
-| 8 | `GameOver` | `GameOverDto` | Server → Client | **Cả 2 bên** | Phát khi 1 bên chìm hết 5 tàu (`17` ô) hoặc đối thủ mất kết nối. |
+| 8 | `GameOver` | `GameOverDto` | Server → Client | Cả hai khi một bên chìm hết 5 tàu (`17` ô). Chỉ người ở lại khi đối thủ mất kết nối giữa trận. | `Reason` tương ứng là `"AllShipsSunk"` hoặc `"OpponentDisconnected"`. |
 
 > **Lưu ý cho Client về đồng hồ 30s:** Bộ đếm 30 giây trên UI chỉ để hiển thị cho người chơi. Server mới là bên chốt hết giờ và tự động gửi `TurnChange` (`Reason = "Timeout"`).
 
@@ -22,7 +22,7 @@ Mọi gói tin đều bọc trong `Packet` (Framing 4-byte + AES-128-CBC).
 
 | Tình huống | Phản ứng của Server | Gói trả về & Người nhận |
 |---|---|---|
-| Đặt sai tàu (thiếu/thừa tàu, sai size `5,4,3,3,2`, tràn biên, đè tàu) | Không lưu bàn cờ; bấm `PlayerReady` sau đó sẽ bị từ chối. | Hiện chưa có gói lỗi riêng (Server ghi log). Client nên chặn trước ở UI. |
+| Đặt sai tàu (thiếu/thừa tàu, sai size `5,4,3,3,2`, tràn biên, đè tàu) | Server bỏ đội hình sai. Nếu đã đặt đội hình hợp lệ, Server giữ bàn cờ cũ và vẫn chấp nhận `PlayerReady` với đội hình đó. Nếu chưa có đội hình hợp lệ, Server từ chối `PlayerReady`. | Hiện chưa có gói lỗi riêng (Server ghi log). Client nên chặn trước ở UI. |
 | Bắn khi chưa tới lượt | Bỏ qua yêu cầu, không đổi lượt. | Không trả gói (bị từ chối im lặng). |
 | Bắn ngoài biên (`<0` hoặc `>9`) hoặc bắn trùng ô đã bắn | Giữ nguyên lượt người bắn. | Trả `ShotResult` cho **riêng người bắn** với `IsValid = false`. |
 | Quá 30 giây không bắn | Server tự chuyển lượt sang đối thủ và reset 30s. | Gửi `TurnChange` cho **cả 2 bên** với `Reason = "Timeout"`. |
@@ -96,7 +96,7 @@ Mọi gói tin đều bọc trong `Packet` (Framing 4-byte + AES-128-CBC).
 }
 ```
 
-### `GameOver` (Server → Cả 2 Client)
+### `GameOver` (ví dụ khi một bên chìm hết tàu)
 ```json
 {
   "RoomId": "A1B2C3",
@@ -105,4 +105,4 @@ Mọi gói tin đều bọc trong `Packet` (Framing 4-byte + AES-128-CBC).
   "Reason": "AllShipsSunk"
 }
 ```
-*(Giá trị `Reason`: `"AllShipsSunk"`, `"OpponentDisconnected"`, `"Surrender"`, `"Timeout"`)*
+`GameOverDto.Reason` nhận một trong hai giá trị `"AllShipsSunk"` và `"OpponentDisconnected"`. Khi hết 30 giây, Server gửi `TurnChange` với `Reason = "Timeout"` và trận đấu tiếp tục.
