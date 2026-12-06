@@ -47,7 +47,10 @@ public enum PacketType
     ResetPasswordResponse,
     // ----- Đăng xuất (Logout) -----
     LogoutRequest,
-    LogoutResponse
+    LogoutResponse,
+    // ----- Bảng xếp hạng (Leaderboard) -----
+    GetLeaderboardRequest,
+    GetLeaderboardResponse
 }
 
 public class Packet
