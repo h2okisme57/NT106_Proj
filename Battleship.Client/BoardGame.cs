@@ -213,8 +213,8 @@ namespace Battleship.Client
         public bool IsPlacementPhase { get; set; } = true;
         public bool IsHorizontal { get; set; } = true;
         public bool IsMyTurn { get; private set; } = false;
-        // Luật: bắn từng phát. Trúng thì được bắn tiếp, hụt thì đổi lượt (Server quyết định).
-        public const int ShotsPerTurn = 1;
+        // Luật: mỗi lượt được bắn tối đa 5 lần, hết 5 lần sẽ gửi chuyển lượt lên Server.
+        public const int ShotsPerTurn = 5;
         public int RemainingShots { get; private set; } = 0;
 
         public ShipInfo SelectedShip { get; set; }
@@ -434,15 +434,15 @@ namespace Battleship.Client
                 }
 
                 // Chế độ Test offline
-                if (RemainingShots <= 0) return;
-                RemainingShots--;
-                OnRemainingShotsChanged?.Invoke(RemainingShots);
-                btn.SetShotState(btn.HasShip);
-                if (btn.HasShip) RegisterHitOnShip(col, row);
-                OnCellClicked?.Invoke(col, row);
+                //if (RemainingShots <= 0) return;
+                //RemainingShots--;
+                //OnRemainingShotsChanged?.Invoke(RemainingShots);
+                //btn.SetShotState(btn.HasShip);
+                //if (btn.HasShip) RegisterHitOnShip(col, row);
+                //OnCellClicked?.Invoke(col, row);
 
-                if (RemainingShots <= 0) EndTurn(isTimeout: false);
-                return;
+                //if (RemainingShots <= 0) EndTurn(isTimeout: false);
+                //return;
             }
 
             // --- NHÁNH 2: BẢNG MÌNH (ĐẶT TÀU) ---
@@ -1007,9 +1007,35 @@ namespace Battleship.Client
                 {
                     RemainingShots--;
                     OnRemainingShotsChanged?.Invoke(RemainingShots);
+
+                    if (RemainingShots <= 0)
+                    {
+                        EndTurn(isTimeout: false);
+                        _ = SendTurnChangeToServerAsync();
+                    }
                 }
 
                 if (isHit) RegisterHitOnShip(col, row);
+            }
+        }
+
+        public async Task SendTurnChangeToServerAsync(string reason = "MaxShots")
+        {
+            if (!IsOnlineMode || NetworkManager.Instance == null || !NetworkManager.Instance.IsConnected || string.IsNullOrWhiteSpace(CurrentRoomId))
+                return;
+
+            try
+            {
+                var turnDto = new TurnChangedDto
+                {
+                    RoomId = CurrentRoomId,
+                    Reason = reason
+                };
+                await NetworkManager.Instance.SendAsync(Packet.Create(PacketType.TurnChange, turnDto));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Lỗi gửi chuyển lượt lên server: {ex.Message}");
             }
         }
 

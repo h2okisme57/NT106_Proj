@@ -7,19 +7,15 @@ using Battleship.Shared;
 
 namespace Battleship.Client
 {
-    // Màn hình quên mật khẩu: xin mã qua email, rồi nhập mã + mật khẩu mới
     public class ucForgotPassword : UserControl
     {
         private readonly TextBox txtUser = new TextBox();
         private readonly TextBox txtCode = new TextBox();
         private readonly TextBox txtNewPass = new TextBox();
-        private readonly TextBox txtConfirm = new TextBox();
         private readonly Button btnSend = new Button();
         private readonly Button btnReset = new Button();
         private readonly Label lblMessage = new Label();
         private readonly LinkLabel llblBack = new LinkLabel();
-
-        // hệ số phóng theo độ phân giải màn hình
         private readonly float k;
 
         public ucForgotPassword()
@@ -28,53 +24,50 @@ namespace Battleship.Client
             this.DoubleBuffered = true;
             this.AutoScaleMode = AutoScaleMode.None;
             this.BackColor = Theme.BgBottom;
-            this.Size = new Size(S(545), S(505));
+            this.Size = new Size(S(400), S(304));
 
-            var title = new Label
+            this.Controls.Add(new Label
             {
                 Text = "QUÊN MẬT KHẨU",
-                Font = FontManager.GetFont(15F, FontStyle.Bold),
+                Font = FontManager.GetFont(13f, FontStyle.Bold),
                 ForeColor = Theme.Gold,
                 BackColor = Color.Transparent,
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Size = new Size(S(340), S(38)),
-                Location = new Point((this.Width - S(340)) / 2, S(18))
-            };
-            this.Controls.Add(title);
+                Size = new Size(S(340), S(30)),
+                Location = new Point((this.Width - S(340)) / 2, S(10))
+            });
 
-            AddField("Tên đăng nhập", txtUser, 76, false);
+            // Hàng 1: Tên đăng nhập + nút Gửi mã
+            AddField("Tên đăng nhập", txtUser, 42, 56, 210, false);
+            SetupButton(btnSend, "GỬI MÃ", Theme.Cyan, Theme.CyanDark, 268, 74, 96, 34, 8.5f, btnSend_Click);
 
-            btnSend.Text = "GỬI MÃ XÁC NHẬN";
-            StyleButton(btnSend, Theme.Cyan, Theme.CyanDark, 172, 140, 200, 40);
-            btnSend.Click += btnSend_Click;
-            this.Controls.Add(btnSend);
+            // Hàng 2: Mã 6 số (ngắn) + Mật khẩu mới nằm cùng 1 hàng
+            AddField("Mã 6 số", txtCode, 42, 120, 96, false);
+            txtCode.MaxLength = 6;
+            txtCode.TextAlign = HorizontalAlignment.Center;
 
-            AddField("Mã xác nhận (6 số, gửi về email)", txtCode, 190, false);
-            AddField("Mật khẩu mới", txtNewPass, 254, true);
-            AddField("Nhập lại mật khẩu mới", txtConfirm, 318, true);
+            AddField("Mật khẩu mới", txtNewPass, 162, 120, 196, true);
 
-            btnReset.Text = "ĐẶT LẠI MẬT KHẨU";
-            StyleButton(btnReset, Theme.Red, Theme.RedDark, 172, 386, 200, 44);
-            btnReset.Click += btnReset_Click;
-            this.Controls.Add(btnReset);
+            // Nút xác nhận
+            SetupButton(btnReset, "ĐỔI MẬT KHẨU", Theme.Red, Theme.RedDark, 110, 190, 180, 38, 9f, btnReset_Click);
 
+            lblMessage.AutoSize = false;
             lblMessage.TextAlign = ContentAlignment.MiddleCenter;
             lblMessage.BackColor = Color.Transparent;
-            lblMessage.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
-            lblMessage.Location = new Point(S(24), S(438));
-            lblMessage.Size = new Size(this.Width - S(48), S(30));
+            lblMessage.Font = FontManager.GetFont(8f, FontStyle.Regular);
+            lblMessage.Bounds = new Rectangle(S(20), S(248), this.Width - S(40), S(22));
             this.Controls.Add(lblMessage);
 
             llblBack.Text = "Quay lại đăng nhập";
-            llblBack.AutoSize = true;
+            llblBack.AutoSize = false;
+            llblBack.TextAlign = ContentAlignment.MiddleCenter;
             llblBack.BackColor = Color.Transparent;
             llblBack.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
             llblBack.LinkBehavior = LinkBehavior.NeverUnderline;
-            llblBack.LinkColor = Theme.Gold;
+            llblBack.LinkColor = llblBack.VisitedLinkColor = Theme.Gold;
             llblBack.ActiveLinkColor = Color.White;
-            llblBack.VisitedLinkColor = Theme.Gold;
-            llblBack.Location = new Point(S(198), S(472));
+            llblBack.Bounds = new Rectangle(S(20), S(272), this.Width - S(40), S(22));
             llblBack.LinkClicked += (s, e) => SwitchToLogin();
             this.Controls.Add(llblBack);
 
@@ -86,123 +79,115 @@ namespace Battleship.Client
         {
             base.OnPaint(e);
             Theme.DrawCrtBackground(e.Graphics, this.ClientRectangle);
-            Theme.DrawCard(e.Graphics, new Rectangle(S(46), S(62), this.Width - S(92), S(374)));
-            Theme.DrawInputSlot(e.Graphics, txtUser, S(6));
-            Theme.DrawInputSlot(e.Graphics, txtCode, S(6));
-            Theme.DrawInputSlot(e.Graphics, txtNewPass, S(6));
-            Theme.DrawInputSlot(e.Graphics, txtConfirm, S(6));
+            Theme.DrawCard(e.Graphics, new Rectangle(S(20), S(46), this.Width - S(40), S(196)));
+            foreach (var box in new[] { txtUser, txtCode, txtNewPass })
+                Theme.DrawInputSlot(e.Graphics, box, S(6));
         }
 
-        private int S(int v)
-        {
-            return (int)Math.Round(v * k);
-        }
+        private int S(int v) => (int)Math.Round(v * k);
 
-        private void AddField(string caption, TextBox box, int top, bool isPassword)
+        private void AddField(string caption, TextBox box, int x, int top, int width, bool isPassword)
         {
-            var lbl = new Label
+            this.Controls.Add(new Label
             {
                 Text = caption,
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 Font = FontManager.GetFont(8.5f, FontStyle.Regular),
                 ForeColor = Theme.Text,
-                Location = new Point(S(98), S(top))
-            };
+                Location = new Point(S(x - 6), S(top))
+            });
+
             Theme.StyleTextBox(box, 9.5f);
             box.ForeColor = Theme.Text;
-            box.Location = new Point(S(108), S(top + 26));
-            box.Width = S(329);
+            box.Location = new Point(S(x), S(top + 24));
+            box.Width = S(width);
             box.Enter += (s, e) => this.Invalidate();
             box.Leave += (s, e) => this.Invalidate();
             if (isPassword) box.PasswordChar = '●';
-            this.Controls.Add(lbl);
             this.Controls.Add(box);
         }
 
-        private void StyleButton(Button b, Color face, Color lip, int x, int y, int w, int h)
+        private void SetupButton(Button btn, string text, Color face, Color lip, int x, int y, int w, int h, float fontSize, EventHandler onClick)
         {
-            b.Location = new Point(S(x), S(y));
-            b.Size = new Size(S(w), S(h));
-            Theme.StyleButton(b, face, lip, 9.5f);
+            btn.Text = text;
+            btn.Bounds = new Rectangle(S(x), S(y), S(w), S(h));
+            Theme.StyleButton(btn, face, lip, fontSize);
+            btn.Click += onClick;
+            this.Controls.Add(btn);
         }
 
         private void SetStep2Enabled(bool enabled)
         {
-            txtCode.Enabled = enabled;
-            txtNewPass.Enabled = enabled;
-            txtConfirm.Enabled = enabled;
-            btnReset.Enabled = enabled;
+            txtCode.Enabled = txtNewPass.Enabled = btnReset.Enabled = enabled;
             btnReset.BackColor = enabled ? Theme.Red : Theme.Slate;
         }
 
-        private void ShowMessage(string text, bool ok)
+        private void ShowMessage(string text, Color color)
         {
-            lblMessage.ForeColor = ok ? Theme.Green : Theme.Red;
+            lblMessage.ForeColor = color;
             lblMessage.Text = text;
         }
 
-        private async Task<bool> EnsureConnectedAsync()
+        private async Task<TRes?> SendRequestAsync<TRes>(string loadingText, PacketType reqType, object reqDto, PacketType resType) where TRes : class
         {
-            if (NetworkManager.Instance.IsConnected) return true;
-            return await NetworkManager.Instance.ConnectAsync();
+            ShowMessage(loadingText, Theme.Cyan);
+            try
+            {
+                if (!NetworkManager.Instance.IsConnected && !await NetworkManager.Instance.ConnectAsync())
+                {
+                    ShowMessage("Không thể kết nối đến máy chủ!", Theme.Red);
+                    return null;
+                }
+
+                await NetworkManager.Instance.SendAsync(Packet.Create(reqType, reqDto));
+                var resp = await NetworkManager.Instance.WaitForPacketAsync(resType);
+                if (resp == null)
+                {
+                    ShowMessage("Không nhận được phản hồi từ máy chủ!", Theme.Red);
+                    return null;
+                }
+
+                return resp.DeserializePayload<TRes>();
+            }
+            catch
+            {
+                ShowMessage("Lỗi kết nối máy chủ!", Theme.Red);
+                return null;
+            }
         }
 
-        // Bước 1: xin mã
         private async void btnSend_Click(object sender, EventArgs e)
         {
             string user = txtUser.Text.Trim();
             if (string.IsNullOrWhiteSpace(user))
             {
-                ShowMessage("Vui lòng nhập tên đăng nhập!", false);
+                ShowMessage("Vui lòng nhập tên đăng nhập!", Theme.Red);
                 return;
             }
 
             btnSend.Enabled = false;
-            lblMessage.ForeColor = Theme.Cyan;
-            lblMessage.Text = "Đang gửi mã...";
+            var res = await SendRequestAsync<ForgotPasswordResponseDto>(
+                "Đang gửi mã...",
+                PacketType.ForgotPasswordRequest,
+                new ForgotPasswordRequestDto { Username = user },
+                PacketType.ForgotPasswordResponse);
 
-            try
+            if (!this.IsDisposed) btnSend.Enabled = true;
+            if (res == null) return;
+
+            if (res.Success)
             {
-                if (!await EnsureConnectedAsync())
-                {
-                    ShowMessage("Không thể kết nối đến máy chủ!", false);
-                    return;
-                }
-
-                var req = new ForgotPasswordRequestDto { Username = user };
-                await NetworkManager.Instance.SendAsync(Packet.Create(PacketType.ForgotPasswordRequest, req));
-                var resp = await NetworkManager.Instance.WaitForPacketAsync(PacketType.ForgotPasswordResponse);
-
-                if (resp == null)
-                {
-                    ShowMessage("Không nhận được phản hồi từ máy chủ!", false);
-                    return;
-                }
-
-                var res = resp.DeserializePayload<ForgotPasswordResponseDto>();
-                if (res != null && res.Success)
-                {
-                    ShowMessage(res.Message, true);
-                    SetStep2Enabled(true);
-                    txtCode.Focus();
-                }
-                else
-                {
-                    ShowMessage(res?.Message ?? "Không gửi được mã!", false);
-                }
+                ShowMessage(res.Message, Theme.Green);
+                SetStep2Enabled(true);
+                txtCode.Focus();
             }
-            catch (Exception)
+            else
             {
-                ShowMessage("Lỗi kết nối máy chủ!", false);
-            }
-            finally
-            {
-                btnSend.Enabled = true;
+                ShowMessage(res.Message ?? "Không gửi được mã!", Theme.Red);
             }
         }
 
-        // Bước 2: đặt mật khẩu mới
         private async void btnReset_Click(object sender, EventArgs e)
         {
             string user = txtUser.Text.Trim();
@@ -211,73 +196,43 @@ namespace Battleship.Client
 
             if (code.Length != 6 || !code.All(char.IsDigit))
             {
-                ShowMessage("Mã xác nhận gồm 6 chữ số.", false);
+                ShowMessage("Mã xác nhận gồm 6 chữ số.", Theme.Red);
                 return;
             }
             if (string.IsNullOrEmpty(newPass))
             {
-                ShowMessage("Vui lòng nhập mật khẩu mới!", false);
-                return;
-            }
-            if (newPass != txtConfirm.Text)
-            {
-                ShowMessage("Mật khẩu nhập lại không khớp!", false);
+                ShowMessage("Vui lòng nhập mật khẩu mới!", Theme.Red);
                 return;
             }
 
             btnReset.Enabled = false;
-            lblMessage.ForeColor = Theme.Cyan;
-            lblMessage.Text = "Đang xử lý...";
+            var res = await SendRequestAsync<ResetPasswordResponseDto>(
+                "Đang xử lý...",
+                PacketType.ResetPasswordRequest,
+                new ResetPasswordRequestDto { Username = user, Code = code, NewPassword = newPass },
+                PacketType.ResetPasswordResponse);
 
-            try
+            if (res != null && res.Success)
             {
-                if (!await EnsureConnectedAsync())
-                {
-                    ShowMessage("Không thể kết nối đến máy chủ!", false);
-                    return;
-                }
-
-                var req = new ResetPasswordRequestDto { Username = user, Code = code, NewPassword = newPass };
-                await NetworkManager.Instance.SendAsync(Packet.Create(PacketType.ResetPasswordRequest, req));
-                var resp = await NetworkManager.Instance.WaitForPacketAsync(PacketType.ResetPasswordResponse);
-
-                if (resp == null)
-                {
-                    ShowMessage("Không nhận được phản hồi từ máy chủ!", false);
-                    return;
-                }
-
-                var res = resp.DeserializePayload<ResetPasswordResponseDto>();
-                if (res != null && res.Success)
-                {
-                    ShowMessage(res.Message, true);
-                    await Task.Delay(1500);
-                    SwitchToLogin();
-                    return;
-                }
-
-                ShowMessage(res?.Message ?? "Đặt lại mật khẩu không thành công!", false);
+                ShowMessage(res.Message, Theme.Green);
+                await Task.Delay(1500);
+                if (!this.IsDisposed) SwitchToLogin();
+                return;
             }
-            catch (Exception)
-            {
-                ShowMessage("Lỗi kết nối máy chủ!", false);
-            }
-            finally
-            {
-                if (!this.IsDisposed) btnReset.Enabled = true;
-            }
+
+            if (!this.IsDisposed) btnReset.Enabled = true;
+            if (res != null) ShowMessage(res.Message ?? "Đặt lại mật khẩu không thành công!", Theme.Red);
         }
 
         private void SwitchToLogin()
         {
             Form popup = this.FindForm();
-            if (popup != null)
-            {
-                popup.Controls.Clear();
-                ucLogin loginScreen = new ucLogin();
-                popup.Controls.Add(loginScreen);
-                popup.ClientSize = loginScreen.Size;
-            }
+            if (popup == null) return;
+
+            popup.Controls.Clear();
+            var loginScreen = new ucLogin();
+            popup.Controls.Add(loginScreen);
+            popup.ClientSize = loginScreen.Size;
         }
     }
 }

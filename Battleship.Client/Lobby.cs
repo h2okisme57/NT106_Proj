@@ -19,6 +19,7 @@ namespace Battleship.Client
         private bool _isLoggingOut = false;
         private joinRoom pnlJoinRoom;
         private Profile pnlProfile;
+        private frmLeaderboard pnlLeaderboard;
         private FlowLayoutPanel chatPanel;
 
 
@@ -339,6 +340,13 @@ namespace Battleship.Client
                 pnlProfile.Dispose();
                 pnlProfile = null;
             }
+
+            if (pnlLeaderboard != null && this.Controls.Contains(pnlLeaderboard))
+            {
+                this.Controls.Remove(pnlLeaderboard);
+                pnlLeaderboard.Dispose();
+                pnlLeaderboard = null;
+            }
         }
 
         private bool CheckLogin()
@@ -545,8 +553,20 @@ namespace Battleship.Client
         {
             DeleteAccess();
 
-            frmLeaderboard leaderboardForm = new frmLeaderboard();
-            leaderboardForm.ShowDialog();
+            if (pnlLeaderboard != null && this.Controls.Contains(pnlLeaderboard))
+            {
+                pnlLeaderboard.BringToFront();
+                return;
+            }
+
+            pnlLeaderboard = new frmLeaderboard();
+            int centerX = (this.Width - pnlLeaderboard.Width) / 2;
+            int centerY = (this.Height - pnlLeaderboard.Height) / 2;
+            pnlLeaderboard.Location = new Point(centerX, centerY);
+            pnlLeaderboard.BorderStyle = BorderStyle.FixedSingle;
+
+            this.Controls.Add(pnlLeaderboard);
+            pnlLeaderboard.BringToFront();
         }
 
         private void TextBox1_Enter(object sender, EventArgs e)

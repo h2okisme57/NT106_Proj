@@ -169,12 +169,15 @@ namespace Battleship.Server
         // Phiên bản Timer hiện tại, dùng để nhận biết Timer cũ.
         private int _turnVersion;
 
+        // Gọi trong lock (RoomLock) để kiểm tra và đổi lượt dưới cùng một khóa.
+        internal bool IsTurnVersionCurrent(int expectedVersion) => expectedVersion == _turnVersion;
+
         // Khởi động hoặc đặt lại Timer cho lượt đánh.
         // onTimeoutAsync là callback xử lý khi hết thời gian.
         // Mặc định mỗi lượt có tối đa 30 giây.
         // Phải gọi bên trong lock(RoomLock).
         public void StartOrResetTurnTimer(
-            Func<GameRoom, Task> onTimeoutAsync,
+            Func<GameRoom, int, Task> onTimeoutAsync,
             int seconds = 30)
         {
             // Hủy Timer của lượt trước.
@@ -202,7 +205,7 @@ namespace Battleship.Server
                     lock (RoomLock)
                     {
                         if (token.IsCancellationRequested ||
-                            expectedVersion != _turnVersion ||
+                            !IsTurnVersionCurrent(expectedVersion) ||
                             State != RoomState.TurnBasedPlay)
                         {
                             return;
@@ -210,7 +213,7 @@ namespace Battleship.Server
                     }
 
                     // Gọi xử lý khi người chơi hết thời gian.
-                    await onTimeoutAsync(this);
+                    await onTimeoutAsync(this, expectedVersion);
                 }
                 catch (OperationCanceledException)
                 {
