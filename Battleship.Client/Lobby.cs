@@ -390,6 +390,17 @@ namespace Battleship.Client
             }
         }
 
+        internal void ShowWaitingRoom(RoomWait pnlRoomWait)
+        {
+            int centerX = (this.Width - pnlRoomWait.Width) / 2;
+            int centerY = (this.Height - pnlRoomWait.Height) / 2;
+            pnlRoomWait.Location = new Point(centerX, centerY);
+            pnlRoomWait.Name = "pnlRoomWait";
+
+            this.Controls.Add(pnlRoomWait);
+            pnlRoomWait.BringToFront();
+        }
+
         private async void btnFindRoom_Click(object sender, EventArgs e)
         {
             if (!CheckLogin()) return;
@@ -398,13 +409,7 @@ namespace Battleship.Client
             RoomWait pnlRoomWait = new RoomWait();
             pnlRoomWait.SetAsMatchmaking(); // Chế độ tìm trận: cả 2 đều không có quyền Host
 
-            int centerX = (this.Width - pnlRoomWait.Width) / 2;
-            int centerY = (this.Height - pnlRoomWait.Height) / 2;
-            pnlRoomWait.Location = new Point(centerX, centerY);
-            pnlRoomWait.Name = "pnlRoomWait";
-
-            this.Controls.Add(pnlRoomWait);
-            pnlRoomWait.BringToFront();
+            ShowWaitingRoom(pnlRoomWait);
 
             if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
             {
@@ -432,13 +437,7 @@ namespace Battleship.Client
             RoomWait pnlRoomWait = new RoomWait();
             pnlRoomWait.SetAsHost(); // Tạo phòng mới -> có quyền Host
 
-            int centerX = (this.Width - pnlRoomWait.Width) / 2;
-            int centerY = (this.Height - pnlRoomWait.Height) / 2;
-            pnlRoomWait.Location = new Point(centerX, centerY);
-            pnlRoomWait.Name = "pnlRoomWait";
-
-            this.Controls.Add(pnlRoomWait);
-            pnlRoomWait.BringToFront();
+            ShowWaitingRoom(pnlRoomWait);
 
             if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
             {

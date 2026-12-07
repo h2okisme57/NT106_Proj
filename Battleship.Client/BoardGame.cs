@@ -213,9 +213,7 @@ namespace Battleship.Client
         public bool IsPlacementPhase { get; set; } = true;
         public bool IsHorizontal { get; set; } = true;
         public bool IsMyTurn { get; private set; } = false;
-        // Luật: mỗi lượt được bắn tối đa 5 lần, hết 5 lần sẽ gửi chuyển lượt lên Server.
-        public const int ShotsPerTurn = 5;
-        public int RemainingShots { get; private set; } = 0;
+        // Luật online: Server quyết định lượt tiếp theo sau mỗi phát bắn.
 
         public ShipInfo SelectedShip { get; set; }
         public int[,] BoardGrid { get; private set; } = new int[10, 10];
@@ -224,7 +222,6 @@ namespace Battleship.Client
         public event Action<int, int> OnCellClicked;
         public event Action<ShipInfo> OnShipPlacedSuccessfully;
         public event Action OnAllShipsPlaced;
-        public event Action<int> OnRemainingShotsChanged;
         public event Action<int> OnTimerTick;
         public event Action OnTurnEnded;
         public event Action<List<ShipInfo>> OnShipConditionUpdated;
@@ -278,10 +275,8 @@ namespace Battleship.Client
         {
             IsMyTurn = true;
             IsWaitingShotResult = false;
-            RemainingShots = ShotsPerTurn;
             secondsRemaining = durationSeconds > 0 ? durationSeconds : 30;
 
-            OnRemainingShotsChanged?.Invoke(RemainingShots);
             OnTimerTick?.Invoke(secondsRemaining);
 
             turnTimer.Stop();
@@ -296,9 +291,7 @@ namespace Battleship.Client
             turnTimer.Stop();
             IsMyTurn = false;
             IsWaitingShotResult = false;
-            RemainingShots = 0;
 
-            OnRemainingShotsChanged?.Invoke(RemainingShots);
             OnTurnEnded?.Invoke();
         }
 
@@ -407,7 +400,7 @@ namespace Battleship.Client
 
                 if (IsOnlineMode)
                 {
-                    if (IsWaitingShotResult || RemainingShots <= 0) return;
+                    if (IsWaitingShotResult) return;
 
                     if (NetworkManager.Instance == null || !NetworkManager.Instance.IsConnected || string.IsNullOrWhiteSpace(CurrentRoomId))
                         return;
@@ -1003,39 +996,7 @@ namespace Battleship.Client
             {
                 cells[col, row].SetShotState(isHit);
 
-                if (IsEnemyBoard && IsOnlineMode && RemainingShots > 0)
-                {
-                    RemainingShots--;
-                    OnRemainingShotsChanged?.Invoke(RemainingShots);
-
-                    if (RemainingShots <= 0)
-                    {
-                        EndTurn(isTimeout: false);
-                        _ = SendTurnChangeToServerAsync();
-                    }
-                }
-
                 if (isHit) RegisterHitOnShip(col, row);
-            }
-        }
-
-        public async Task SendTurnChangeToServerAsync(string reason = "MaxShots")
-        {
-            if (!IsOnlineMode || NetworkManager.Instance == null || !NetworkManager.Instance.IsConnected || string.IsNullOrWhiteSpace(CurrentRoomId))
-                return;
-
-            try
-            {
-                var turnDto = new TurnChangedDto
-                {
-                    RoomId = CurrentRoomId,
-                    Reason = reason
-                };
-                await NetworkManager.Instance.SendAsync(Packet.Create(PacketType.TurnChange, turnDto));
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Lỗi gửi chuyển lượt lên server: {ex.Message}");
             }
         }
 

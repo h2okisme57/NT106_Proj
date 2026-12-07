@@ -37,6 +37,8 @@ namespace Battleship.Client
 
         public bool IsOnlineMode { get; private set; } = true;
 
+        internal bool CanKickInRoom { get; init; }
+
         private bool _isCleanedUp = false;
         private bool _isGameOverHandled = false;
         private bool _wasConnected = false;
@@ -312,7 +314,8 @@ namespace Battleship.Client
             {
                 _turnTimer.Stop();
 
-                // Cả Online lẫn Test: chuyển lượt ngay tại client khi hết giờ
+                // Chế độ Test tự đổi lượt khi hết giờ. Online chờ TurnChange từ Server.
+                if (IsOnlineMode) return;
                 if (CurrentState == GameTurnState.MyTurn)
                 {
                     SetTurnState(GameTurnState.EnemyTurn, TurnDurationSeconds);
@@ -357,7 +360,7 @@ namespace Battleship.Client
             // 2. Khi xếp xong đủ 5 tàu trên bảng của mình
             playerBoard.OnAllShipsPlaced += async () =>
             {
-                if (_isGameOverHandled) return;
+                if (_isCleanedUp || _isGameOverHandled) return;
 
                 if (!IsOnlineMode)
                 {
@@ -370,6 +373,7 @@ namespace Battleship.Client
                 try
                 {
                     await playerBoard.SendMyShipsToServerAsync(_currentMatch.RoomId);
+                    if (_isCleanedUp) return;
 
                     if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
                     {
@@ -400,20 +404,6 @@ namespace Battleship.Client
                 {
                     HandleGameOver(true, "Đã bắn chìm toàn bộ 5 tàu mục tiêu trong chế độ Test!");
                 }
-            };
-
-            // 4. Cập nhật số viên đạn lên TableShots (bắt đầu là 1, bắn trúng tăng lên tối đa 5)
-            EnemyBoard.OnRemainingShotsChanged += (remainingShots) =>
-            {
-                if (CurrentState != GameTurnState.MyTurn || remainingShots <= 0)
-                {
-                    _yellowShotsCount = 0;
-                    UpdateShotsUI(0);
-                    return;
-                }
-
-                _yellowShotsCount = Math.Min(BoardGame.ShotsPerTurn, BoardGame.ShotsPerTurn - remainingShots + 1);
-                UpdateShotsUI(_yellowShotsCount);
             };
 
             // 5. Chế độ Test: bắn xong một phát thì nạp lại để bắn tiếp
@@ -488,9 +478,9 @@ namespace Battleship.Client
                         EnemyBoard.StartTurn(displaySeconds);
                     }
 
-                    _yellowShotsCount = EnemyBoard.RemainingShots > 0
-                        ? Math.Min(BoardGame.ShotsPerTurn, BoardGame.ShotsPerTurn - EnemyBoard.RemainingShots + 1)
-                        : 0;
+                    // 4. Cập nhật số viên đạn lên TableShots (bắt đầu là 1, bắn trúng tăng lên tối đa 5).
+                    // Giới hạn hiển thị theo số cột, người chơi vẫn được bắn tiếp khi trúng.
+                    _yellowShotsCount = isExtraTurn ? Math.Min(TableShots.ColumnCount, _yellowShotsCount + 1) : 1;
                     UpdateShotsUI(_yellowShotsCount);
                     UpdateAllShipsConditionUI(EnemyBoard.PlayerShips, isEnemy: true);
                     break;
@@ -654,21 +644,9 @@ namespace Battleship.Client
                 case PacketType.RoomUpdate:
                     {
                         var update = packet.DeserializePayload<RoomUpdateDto>();
-                        if (update?.Room == null || !IsCurrentRoom(update.Room.RoomId)) return;
+                        if (update == null || (update.Room != null && !IsCurrentRoom(update.Room.RoomId))) return;
 
-                        string myName = PlayerProfile.Username ?? string.Empty;
-                        string opponent = string.Equals(update.Room.HostName, myName, StringComparison.OrdinalIgnoreCase)
-                            ? update.Room.GuestName
-                            : update.Room.HostName;
-
-                        if (!string.IsNullOrWhiteSpace(opponent))
-                        {
-                            _currentMatch.OpponentName = opponent;
-                            SafeInvokeUI(() =>
-                            {
-                                if (lblEnemyName != null) lblEnemyName.Text = opponent;
-                            });
-                        }
+                        SafeInvokeUI(() => HandleRoomUpdate(update.Room));
                         break;
                     }
 
@@ -725,6 +703,29 @@ namespace Battleship.Client
             }
         }
 
+        private void HandleRoomUpdate(RoomInfoDto? room)
+        {
+            if (_isCleanedUp || _isGameOverHandled) return;
+
+            if (!_matchStarted && (room == null ||
+                (room.State == RoomState.Waiting && string.IsNullOrEmpty(room.GuestName))))
+            {
+                // Server giữ phòng cho Host khi Guest rời lúc xếp tàu.
+                CleanupAndLeaveRoom(sendLeaveRoom: false);
+                Dispose();
+                frmMain.SwitchToLobby(room, CanKickInRoom);
+                return;
+            }
+
+            if (room == null) return;
+            string? opponent = _currentMatch.IsHost ? room.GuestName : room.HostName;
+            if (!string.IsNullOrWhiteSpace(opponent))
+            {
+                _currentMatch.OpponentName = opponent;
+                if (lblEnemyName != null) lblEnemyName.Text = opponent;
+            }
+        }
+
         private void HandleShotResult(ShotResultDto result)
         {
             if (_isGameOverHandled) return;
@@ -778,7 +779,7 @@ namespace Battleship.Client
             }
 
             // Khi bắn trúng (chưa hết trận), Server giữ lượt qua ShotResult.NextTurnUsername
-            // tối đa 5 phát mỗi lượt; khi bắn đủ 5 phát, BoardGame gửi TurnChange lên Server.
+            // Client giữ quyền bắn kể cả khi đã sáng đủ 5 ô hiển thị.
             if (result.IsHit && !string.IsNullOrWhiteSpace(result.NextTurnUsername))
             {
                 bool nextIsMyTurn = string.Equals(
@@ -786,17 +787,10 @@ namespace Battleship.Client
                     PlayerProfile.Username,
                     StringComparison.OrdinalIgnoreCase);
 
-                if (nextIsMyTurn && isMyShot && EnemyBoard.RemainingShots <= 0)
-                {
-                    SetTurnState(GameTurnState.EnemyTurn, TurnDurationSeconds);
-                }
-                else
-                {
-                    SetTurnState(
-                        nextIsMyTurn ? GameTurnState.MyTurn : GameTurnState.EnemyTurn,
-                        TurnDurationSeconds,
-                        isExtraTurn: nextIsMyTurn && isMyShot);
-                }
+                SetTurnState(
+                    nextIsMyTurn ? GameTurnState.MyTurn : GameTurnState.EnemyTurn,
+                    TurnDurationSeconds,
+                    isExtraTurn: nextIsMyTurn && isMyShot);
             }
         }
 
@@ -1494,19 +1488,16 @@ namespace Battleship.Client
 
         private void BattleshipDesign_Disposed(object sender, EventArgs e)
         {
-            Form parentForm = this.FindForm();
-            if (parentForm != null)
-            {
-                parentForm.FormClosing -= ParentForm_FormClosing;
-            }
-
             CleanupAndLeaveRoom();
         }
 
-        private void CleanupAndLeaveRoom()
+        private void CleanupAndLeaveRoom(bool sendLeaveRoom = true)
         {
             if (_isCleanedUp) return;
             _isCleanedUp = true;
+
+            if (FindForm() is Form parentForm)
+                parentForm.FormClosing -= ParentForm_FormClosing;
 
             _turnTimer?.Stop();
             _turnTimer?.Dispose();
@@ -1521,7 +1512,7 @@ namespace Battleship.Client
             {
                 NetworkManager.Instance.OnPacketReceived -= NetworkManager_OnPacketReceived;
 
-                if (NetworkManager.Instance.IsConnected && !string.IsNullOrEmpty(_currentMatch?.RoomId))
+                if (sendLeaveRoom && NetworkManager.Instance.IsConnected && !string.IsNullOrEmpty(_currentMatch?.RoomId))
                 {
                     try
                     {
