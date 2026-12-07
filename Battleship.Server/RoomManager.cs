@@ -67,8 +67,58 @@ namespace Battleship.Server
         // Lịch sử các phát bắn hợp lệ trong ván đấu hiện tại.
         public List<ShotRecord> ShotHistory { get; } = new();
 
+        // Kết quả từng phát bắn hợp lệ, theo thứ tự (cùng chỉ số với ShotHistory).
+        // Dùng để gửi bù cho người chơi vừa nối lại (mục 4.9).
+        public List<ShotResultDto> ShotResults { get; } = new();
+
         // SessionId của người chơi đang có lượt đánh.
         public string? CurrentTurnSessionId { get; set; }
+
+        // ========================================================
+        // MỤC 4.9: GIỮ VÁN KHI MỘT NGƯỜI RỚT MẠNG
+        // ========================================================
+
+        // SessionId (cũ) của người đang rớt mạng, null nếu không ai.
+        public string? PausedSessionId { get; private set; }
+
+        public bool IsPaused => PausedSessionId != null;
+
+        private CancellationTokenSource? _graceCts;
+
+        // Bắt đầu giữ ván. Phải gọi trong lock(RoomLock). Trả về token để hủy bộ đếm chờ.
+        public CancellationToken PauseForReconnect(string sessionId)
+        {
+            CancelGrace();
+            PausedSessionId = sessionId;
+            _graceCts = new CancellationTokenSource();
+            return _graceCts.Token;
+        }
+
+        // Hết giữ ván (đã nối lại, hết hạn hoặc hủy phòng). Phải gọi trong lock(RoomLock).
+        public void CancelGrace()
+        {
+            PausedSessionId = null;
+            var cts = _graceCts;
+            _graceCts = null;
+            try { cts?.Cancel(); } catch { }
+        }
+
+        // Thay phiên cũ (đã rớt) bằng phiên mới của cùng người chơi.
+        // Bàn cờ gắn với vị trí Host/Player2 nên không đổi. Phải gọi trong lock(RoomLock).
+        public bool ReplaceSession(string oldSessionId, ClientSession newSession)
+        {
+            if (Host.SessionId == oldSessionId)
+                Host = newSession;
+            else if (Player2 != null && Player2.SessionId == oldSessionId)
+                Player2 = newSession;
+            else
+                return false;
+
+            if (CurrentTurnSessionId == oldSessionId)
+                CurrentTurnSessionId = newSession.SessionId;
+
+            return true;
+        }
 
         // Khóa đồng bộ các thao tác liên quan đến dữ liệu phòng.
         public readonly object RoomLock = new object();
@@ -94,6 +144,7 @@ namespace Battleship.Server
                 HostBoard = new PlayerBoard();
                 Player2Board = new PlayerBoard();
                 ShotHistory.Clear();
+                ShotResults.Clear();
 
                 State = RoomState.PlacementPhase;
             }
@@ -113,6 +164,8 @@ namespace Battleship.Server
                 HostBoard = new PlayerBoard();
                 Player2Board = new PlayerBoard();
                 ShotHistory.Clear();
+                ShotResults.Clear();
+                CancelGrace();
                 CurrentTurnSessionId = null;
 
                 // Phòng quay lại trạng thái chờ người chơi.

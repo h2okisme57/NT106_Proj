@@ -77,6 +77,7 @@ namespace Battleship.Server.Handlers
             _onLogout?.Invoke(session);
 
             session.IsLoggedIn = false;
+            session.ResumeToken = null;   // đăng xuất chủ động thì không được nối lại ván
             session.UserId = null;
             session.Username = null;
 
@@ -166,6 +167,7 @@ namespace Battleship.Server.Handlers
             session.UserId = user.Id;
             session.Username = user.Username;
             session.IsLoggedIn = true;
+            session.ResumeToken = ResumeTokens.NewToken();
 
             await SendLoginAsync(session, true, user.Username, "Đăng nhập thành công!", user);
         }
@@ -258,6 +260,7 @@ namespace Battleship.Server.Handlers
                 res.Wins = user.Wins;
                 res.Losses = user.Losses;
                 res.Score = user.Score;
+                res.ResumeToken = session.ResumeToken ?? string.Empty;
             }
             return session.SendAsync(new Packet { Type = PacketType.LoginResponse, Payload = JsonSerializer.Serialize(res) });
         }

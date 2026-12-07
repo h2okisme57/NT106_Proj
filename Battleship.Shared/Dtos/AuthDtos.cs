@@ -20,6 +20,9 @@ public class LoginResponseDto
         public int Losses { get; set; }
         public int Score { get; set; }
          public List<string> FriendsList { get; set; } = new List<string>();
+
+        // Token dùng một lần để nối lại đúng trận nếu mất mạng giữa trận (mục 4.9).
+        public string ResumeToken { get; set; } = string.Empty;
     
 }
 

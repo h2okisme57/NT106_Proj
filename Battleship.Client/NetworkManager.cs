@@ -36,7 +36,7 @@ namespace Battleship.Client
         /// <summary>
         /// Mở kết nối TCP và thực hiện Bắt tay (Handshake) với Server
         /// </summary>
-        public async Task<bool> ConnectAsync(string? ip = null, int? port = null)
+        public async Task<bool> ConnectAsync(string? ip = null, int? port = null, int connectTimeoutSeconds = 0)
         {
             string targetHost = string.IsNullOrWhiteSpace(ip) ? ServerHost : ip.Trim();
             int targetPort = (port.HasValue && port.Value > 0) ? port.Value : ServerPort;
@@ -46,7 +46,10 @@ namespace Battleship.Client
                 if (IsConnected) return true;
 
                 _client = new TcpClient();
-                await _client.ConnectAsync(targetHost, targetPort);
+                if (connectTimeoutSeconds > 0)
+                    await _client.ConnectAsync(targetHost, targetPort).WaitAsync(TimeSpan.FromSeconds(connectTimeoutSeconds));
+                else
+                    await _client.ConnectAsync(targetHost, targetPort);
                 _stream = _client.GetStream();
 
                 // Gọi HandshakeHelper chuẩn phía Client

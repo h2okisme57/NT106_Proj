@@ -131,6 +131,11 @@ public class TcpServer
             PacketType.FireShotRequest,
             _roomHandler);
 
+        // Hoàng - 4.9: nối lại ván bằng token sau khi rớt mạng
+        _router.Register(
+            PacketType.ReconnectRequest,
+            _roomHandler);
+
         // Đức - Heartbeat Ping/Pong
         var heartbeatHandler = new HeartbeatHandler();
         _router.Register(PacketType.Ping, heartbeatHandler);

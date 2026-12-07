@@ -52,6 +52,10 @@ namespace Battleship.Server
         public string UserId { get; set; } = ""; // string cho khớp User.Id
         public bool IsLoggedIn { get; set; } = false;
 
+        // Token dùng một lần để nối lại đúng trận nếu rớt mạng giữa trận (mục 4.9).
+        // Cấp lúc đăng nhập, xóa khi đăng xuất.
+        public string? ResumeToken { get; set; }
+
         public void MarkPongReceived()
             => Interlocked.Exchange(ref _lastPongTicks, DateTime.UtcNow.Ticks);
 

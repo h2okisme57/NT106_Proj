@@ -106,3 +106,17 @@ Mọi gói tin đều bọc trong `Packet` (Framing 4-byte + AES-128-CBC).
 }
 ```
 `GameOverDto.Reason` nhận một trong hai giá trị `"AllShipsSunk"` và `"OpponentDisconnected"`. Khi hết 30 giây, Server gửi `TurnChange` với `Reason = "Timeout"` và trận đấu tiếp tục.
+
+
+## Kết nối lại giữa trận (token)
+
+Khi đăng nhập, `LoginResponseDto.ResumeToken` là chuỗi hex 128 bit, dùng một lần. Mất kết nối giữa trận, Server tạm dừng ván 15 giây (`ReconnectGraceSeconds`): bắn bị từ chối, đồng hồ lượt dừng, đối thủ nhận `OpponentReconnecting`.
+
+| Gói | Hướng | Nội dung |
+|---|---|---|
+| `ReconnectRequest` | Client → Server | `Username`, `ResumeToken`, `ShotsReceived` (số phát đã nhận). Gửi được khi chưa đăng nhập |
+| `ReconnectResponse` | Server → Client | `Success`, `Message`, `RoomId`, `NewResumeToken`, `CurrentTurnUsername`, `TimeLimitSeconds`, `MissedShots` |
+| `OpponentReconnecting` | Server → Client | `RoomId`, `Username`, `GraceSeconds` |
+| `OpponentReconnected` | Server → Client | `RoomId`, `Username` |
+
+Nối lại thành công: Server thay phiên mới vào chỗ cũ, gửi bù các `ShotResult` bị lỡ, gửi `TurnChange` với `Reason = "Reconnected"`, cấp token mới (token cũ hết hiệu lực). Hết 15 giây không nối lại thì `GameOver` với `Reason = "OpponentDisconnected"`. Cả hai cùng rớt thì ván bị hủy, không ghi thắng thua. Đăng xuất hoặc rời phòng chủ động vẫn xử thua ngay.

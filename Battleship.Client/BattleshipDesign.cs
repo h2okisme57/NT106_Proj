@@ -50,6 +50,10 @@ namespace Battleship.Client
         public int TurnDurationSeconds { get; set; } = 30;
         private Timer _turnTimer;
         private Timer _connectionCheckTimer;
+
+        // Mục 4.9: mất mạng giữa trận thì thử nối lại bằng token, không xử thua ngay.
+        private bool _isReconnecting;
+        private int _appliedShotCount;   // số phát bắn hợp lệ đã xử lý, gửi cho Server để nhận bù phần bị lỡ
         private int _secondsLeft;
         private DateTime _turnStartTime;        // Thời điểm bắt đầu đếm ngược (để tránh drift)
         private int _turnDurationForDisplay;    // Tổng giây đếm ngược của lượt hiện tại
@@ -277,7 +281,80 @@ namespace Battleship.Client
                 return;
             }
 
-            if (_wasConnected)
+            if (_wasConnected && !_isReconnecting)
+            {
+                _ = TryReconnectAsync();
+            }
+        }
+
+        // Mất kết nối giữa trận: thử nối lại trong 15 giây (bằng thời gian Server giữ ván).
+        // Nối được thì chơi tiếp, không được mới xử thua như trước.
+        private async Task TryReconnectAsync()
+        {
+            if (_isReconnecting || _isGameOverHandled) return;
+            _isReconnecting = true;
+
+            string token = PlayerProfile.CurrentUser?.ResumeToken ?? string.Empty;
+            string user = PlayerProfile.Username;
+            bool ok = false;
+
+            try
+            {
+                if (!string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(user))
+                {
+                    AddChatMessage("Hệ thống", "Mất kết nối. Đang thử kết nối lại (tối đa 15 giây)...");
+
+                    var deadline = DateTime.UtcNow.AddSeconds(15);
+                    while (DateTime.UtcNow < deadline && !_isGameOverHandled && !IsDisposed)
+                    {
+                        if (await NetworkManager.Instance.ConnectAsync(null, null, 3))
+                        {
+                            await NetworkManager.Instance.SendAsync(Packet.Create(
+                                PacketType.ReconnectRequest,
+                                new ReconnectRequestDto
+                                {
+                                    Username = user,
+                                    ResumeToken = token,
+                                    ShotsReceived = _appliedShotCount
+                                }));
+
+                            var reply = await NetworkManager.Instance.WaitForPacketAsync(PacketType.ReconnectResponse);
+                            var resp = reply?.DeserializePayload<ReconnectResponseDto>();
+
+                            if (resp != null && resp.Success)
+                            {
+                                PlayerProfile.CurrentUser.ResumeToken = resp.NewResumeToken;
+                                ok = true;
+                                break;
+                            }
+
+                            // Server từ chối (quá hạn, token sai): không thử lại nữa.
+                            if (resp != null) break;
+
+                            NetworkManager.Instance.Disconnect();
+                        }
+
+                        await Task.Delay(1000);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Reconnect] Lỗi: {ex.Message}");
+            }
+            finally
+            {
+                _isReconnecting = false;
+            }
+
+            if (_isGameOverHandled || IsDisposed) return;
+
+            if (ok)
+            {
+                _wasConnected = true;
+                AddChatMessage("Hệ thống", "Đã kết nối lại, tiếp tục ván đấu.");
+            }
+            else
             {
                 _connectionCheckTimer?.Stop();
                 HandleGameOver(false, "Bạn đã mất kết nối mạng với máy chủ và bị xử thua!");
@@ -632,6 +709,34 @@ namespace Battleship.Client
                         break;
                     }
 
+                case PacketType.OpponentReconnecting:
+                    {
+                        var info = packet.DeserializePayload<OpponentReconnectDto>();
+                        if (info == null || !IsCurrentRoom(info.RoomId)) return;
+
+                        SafeInvokeUI(() =>
+                        {
+                            if (_isGameOverHandled) return;
+                            StopTurnTimer("--");
+                            AddChatMessage("Hệ thống",
+                                $"Đối thủ mất kết nối. Chờ tối đa {info.GraceSeconds} giây để họ kết nối lại...");
+                        });
+                        break;
+                    }
+
+                case PacketType.OpponentReconnected:
+                    {
+                        var info = packet.DeserializePayload<OpponentReconnectDto>();
+                        if (info == null || !IsCurrentRoom(info.RoomId)) return;
+
+                        SafeInvokeUI(() =>
+                        {
+                            if (_isGameOverHandled) return;
+                            AddChatMessage("Hệ thống", "Đối thủ đã kết nối lại. Ván đấu tiếp tục.");
+                        });
+                        break;
+                    }
+
                 case PacketType.OpponentDisconnected:
                     {
                         SafeInvokeUI(() =>
@@ -744,6 +849,8 @@ namespace Battleship.Client
                 }
                 return;
             }
+
+            _appliedShotCount++;
 
             if (isMyShot)
             {

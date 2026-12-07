@@ -105,7 +105,7 @@ Client luôn kết nối tới `127.0.0.1:8000`, nên Server phải chạy **tr�
 | Bảo mật | AES-128-CBC, BCrypt, giới hạn đăng nhập và đăng ký | Xong |
 | Đặc biệt | Tối ưu hiệu năng và chịu tải nhiều người chơi | Xong (đo 29/11: 200 client, nửa số người đăng nhập xong nhanh hơn khoảng 55%) |
 | Triển khai | Ngrok, chơi giữa hai mạng khác nhau | Dở dang (đã có màn hình nhập địa chỉ Ngrok, chưa chạy thử hai máy hai mạng) |
-| Phiên | Kết nối lại giữa trận bằng token | Không làm (mất kết nối thì đối thủ thắng ngay) |
+| Phiên | Kết nối lại giữa trận bằng token | Xong (giữ ván 15 giây, token dùng một lần, gửi bù phát lỡ; đã kiểm bằng Client giả lập) |
 
 Lịch chi tiết: [docs/Timeline_CapNhat_GiuaKy_final.xlsx](docs/Timeline_CapNhat_GiuaKy_final.xlsx). Cập nhật 07/12/2026. Mốc chính: đóng băng code **02/12**, sẵn sàng báo cáo từ **15/12/2026** (buổi học cuối 25/12/2026).
 
