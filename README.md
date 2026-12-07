@@ -91,21 +91,23 @@ Client luôn kết nối tới `127.0.0.1:8000`, nên Server phải chạy **tr�
 | Nhóm | Tính năng | Trạng thái |
 |---|---|---|
 | Tài khoản | Đăng ký, đăng nhập (BCrypt, khóa 5 lần sai), Online/Offline | Xong |
-| Tài khoản | Quên mật khẩu qua email (SMTP) | Chưa (dự kiến 21/11 - 26/11) |
-| Tài khoản | Đăng xuất | Chưa (dự kiến 24/11 - 27/11) |
+| Tài khoản | Quên mật khẩu qua email (SMTP) | Xong (chưa thử gửi Gmail thật) |
+| Tài khoản | Đăng xuất | Xong |
 | Phòng | Tạo, vào, rời phòng bằng ID | Xong |
-| Phòng | Kick thành viên (chủ phòng) | Dở dang (có hàm, chưa nối Router) |
+| Phòng | Kick thành viên (chủ phòng) | Xong |
 | Ghép trận | Tìm trận ngẫu nhiên (Matchmaking) | Xong |
 | Giao tiếp | Chat sảnh | Xong |
-| Giao tiếp | Chat trong trận | Chưa |
-| Gameplay | Xếp tàu, bắn theo lượt, sương mù, tự xử thắng | Chưa (Server chưa có logic trận) |
-| Thống kê | Bảng xếp hạng (REST Supabase) | Xong |
-| Thống kê | Lưu lịch sử đấu | Dở dang (có bảng, chưa ghi dữ liệu) |
+| Giao tiếp | Chat trong trận | Xong |
+| Gameplay | Xếp tàu, bắn theo lượt (30 giây mỗi lượt), tự xử thắng khi mất kết nối | Xong (không có hiệu ứng sương riêng, Server chỉ báo Hit/Miss) |
+| Mạng | Heartbeat Ping/Pong 5 giây, ngắt phiên sau 15 giây im lặng | Xong |
+| Thống kê | Bảng xếp hạng (REST Supabase, hoặc qua Server khi dùng SQLite) | Xong |
+| Thống kê | Lưu lịch sử đấu, thắng, thua, điểm | Xong |
 | Bảo mật | AES-128-CBC, BCrypt, giới hạn đăng nhập và đăng ký | Xong |
-| Đặc biệt | Tối ưu hiệu năng và chịu tải nhiều người chơi | Chưa (dự kiến 17/11 - 29/11) |
-| Triển khai | Ngrok, chơi giữa hai mạng khác nhau | Chưa (Client đang gán cứng 127.0.0.1) |
+| Đặc biệt | Tối ưu hiệu năng và chịu tải nhiều người chơi | Xong (đo 29/11: 200 client, nửa số người đăng nhập xong nhanh hơn khoảng 55%) |
+| Triển khai | Ngrok, chơi giữa hai mạng khác nhau | Dở dang (đã có màn hình nhập địa chỉ Ngrok, chưa chạy thử hai máy hai mạng) |
+| Phiên | Kết nối lại giữa trận bằng token | Không làm (mất kết nối thì đối thủ thắng ngay) |
 
-Lịch chi tiết: [docs/Timeline_CapNhat_GiuaKy_final.xlsx](docs/Timeline_CapNhat_GiuaKy_final.xlsx). Mốc chính: đóng băng code **02/12**, sẵn sàng báo cáo từ **15/12/2026** (buổi học cuối 25/12/2026).
+Lịch chi tiết: [docs/Timeline_CapNhat_GiuaKy_final.xlsx](docs/Timeline_CapNhat_GiuaKy_final.xlsx). Cập nhật 07/12/2026. Mốc chính: đóng băng code **02/12**, sẵn sàng báo cáo từ **15/12/2026** (buổi học cuối 25/12/2026).
 
 ## 4. Vòng đời trận đấu (Server-Authoritative State Machine)
 
