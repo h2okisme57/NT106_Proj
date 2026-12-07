@@ -50,7 +50,12 @@ public enum PacketType
     LogoutResponse,
     // ----- Bảng xếp hạng (Leaderboard) -----
     GetLeaderboardRequest,
-    GetLeaderboardResponse
+    GetLeaderboardResponse,
+    // ----- Kết nối lại giữa trận bằng token (Hoàng - 4.9) -----
+    ReconnectRequest,
+    ReconnectResponse,
+    OpponentReconnecting,       // đối thủ rớt mạng, đang chờ nối lại
+    OpponentReconnected         // đối thủ đã nối lại
 }
 
 public class Packet

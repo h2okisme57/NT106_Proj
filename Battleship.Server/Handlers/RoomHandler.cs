@@ -15,6 +15,9 @@ namespace Battleship.Server.Handlers
         // Thời gian tối đa cho mỗi lượt đánh.
         public const int TurnTimeLimitSeconds = 30;
 
+        // Mục 4.9: mất mạng giữa trận thì giữ ván chừng này giây để người chơi nối lại bằng token.
+        public const int ReconnectGraceSeconds = 15;
+
         public RoomHandler(RoomManager roomManager, PacketRouter router)
         {
             _roomManager = roomManager;
@@ -59,6 +62,10 @@ namespace Battleship.Server.Handlers
 
                 case PacketType.FireShotRequest:
                     await HandleFireShotAsync(session, packet);
+                    break;
+
+                case PacketType.ReconnectRequest:
+                    await HandleReconnectAsync(session, packet);
                     break;
 
                 default:
@@ -421,6 +428,15 @@ namespace Battleship.Server.Handlers
             if (room == null)
                 return;
 
+            // Đối thủ đang rớt mạng, ván tạm dừng: báo cho người bắn (Client gỡ ô đang chờ).
+            if (room.IsPaused)
+            {
+                await session.SendAsync(Packet.Create(
+                    PacketType.Error,
+                    new ErrorDto { Message = "Đối thủ đang kết nối lại, vui lòng chờ." }));
+                return;
+            }
+
             ShotResultDto? shotResult = null;
             TurnChangedDto? turnChanged = null;
             GameOverDto? gameOver = null;
@@ -434,7 +450,8 @@ namespace Battleship.Server.Handlers
             {
                 // Chỉ được bắn khi trận đấu đang diễn ra.
                 if (room.State != RoomState.TurnBasedPlay ||
-                    room.Player2 == null)
+                    room.Player2 == null ||
+                    room.IsPaused)
                 {
                     return;
                 }
@@ -591,6 +608,10 @@ namespace Battleship.Server.Handlers
                             Reason = "Miss"
                         };
                     }
+
+                    // Lưu kết quả để gửi bù nếu có người rớt mạng (mục 4.9).
+                    if (shotResult != null)
+                        room.ShotResults.Add(shotResult);
                 }
             }
 
@@ -682,7 +703,8 @@ namespace Battleship.Server.Handlers
             {
                 if (!room.IsTurnVersionCurrent(expectedVersion) ||
                     room.State != RoomState.TurnBasedPlay ||
-                    room.Player2 == null)
+                    room.Player2 == null ||
+                    room.IsPaused)
                 {
                     return;
                 }
@@ -736,16 +758,274 @@ namespace Battleship.Server.Handlers
         // ============================================================
 
         // Hàm này cần được gọi từ TCP Server khi Client disconnect.
+        // Mục 4.9: rớt mạng giữa trận thì KHÔNG xử thua ngay. Giữ ván ReconnectGraceSeconds giây,
+        // nếu người đó nối lại bằng token thì chơi tiếp, hết hạn mới xử thắng cho đối thủ.
         public async Task HandleSessionDisconnectedAsync(
             ClientSession session)
         {
             var room = _roomManager.FindRoomBySession(session);
 
-            if (room != null)
+            if (room == null)
+                return;
+
+            ClientSession? opponent = null;
+            CancellationToken graceToken = default;
+            bool startGrace = false;
+            bool abortRoom = false;
+
+            lock (room.RoomLock)
             {
-                await ProcessPlayerLeaveOrDisconnectAsync(
-                    session,
-                    room.RoomId);
+                if (room.State == RoomState.TurnBasedPlay &&
+                    !string.IsNullOrEmpty(session.ResumeToken))
+                {
+                    if (!room.IsPaused)
+                    {
+                        opponent = room.GetOpponent(session);
+
+                        if (opponent != null)
+                        {
+                            room.StopTurnTimer();
+                            graceToken = room.PauseForReconnect(session.SessionId);
+                            startGrace = true;
+                        }
+                    }
+                    else if (room.PausedSessionId != session.SessionId)
+                    {
+                        // Người còn lại cũng rớt mạng khi ván đang tạm dừng: hủy ván, không tính thắng thua.
+                        room.CancelGrace();
+                        room.StopTurnTimer();
+                        room.State = RoomState.GameOver;
+                        room.CurrentTurnSessionId = null;
+                        abortRoom = true;
+                    }
+                }
+            }
+
+            if (startGrace && opponent != null)
+            {
+                Console.WriteLine(
+                    $"[Reconnect] {GetDisplayName(session)} rớt mạng giữa trận ở phòng {room.RoomId}. " +
+                    $"Giữ ván {ReconnectGraceSeconds} giây.");
+
+                await opponent.SendAsync(
+                    Packet.Create(
+                        PacketType.OpponentReconnecting,
+                        new OpponentReconnectDto
+                        {
+                            RoomId = room.RoomId,
+                            Username = GetDisplayName(session),
+                            GraceSeconds = ReconnectGraceSeconds
+                        }));
+
+                _ = ForfeitAfterGraceAsync(room, session, graceToken);
+                return;
+            }
+
+            if (abortRoom)
+            {
+                _roomManager.RemoveRoom(room.RoomId);
+
+                Console.WriteLine(
+                    $"[Reconnect] Cả hai người chơi cùng rớt mạng. Hủy phòng {room.RoomId}, không tính thắng thua.");
+                return;
+            }
+
+            await ProcessPlayerLeaveOrDisconnectAsync(
+                session,
+                room.RoomId);
+        }
+
+        // Hết hạn giữ ván mà người đó chưa nối lại thì xử thắng cho đối thủ như trước.
+        private async Task ForfeitAfterGraceAsync(
+            GameRoom room,
+            ClientSession session,
+            CancellationToken token)
+        {
+            try
+            {
+                await Task.Delay(
+                    TimeSpan.FromSeconds(ReconnectGraceSeconds),
+                    token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            lock (room.RoomLock)
+            {
+                if (token.IsCancellationRequested ||
+                    room.PausedSessionId != session.SessionId)
+                {
+                    return;
+                }
+
+                room.CancelGrace();
+            }
+
+            Console.WriteLine(
+                $"[Reconnect] Hết {ReconnectGraceSeconds} giây, {GetDisplayName(session)} chưa nối lại. Xử thua.");
+
+            await ProcessPlayerLeaveOrDisconnectAsync(
+                session,
+                room.RoomId);
+        }
+
+        // ============================================================
+        // 11b. NỐI LẠI VÁN BẰNG TOKEN (MỤC 4.9)
+        // ============================================================
+
+        private async Task HandleReconnectAsync(
+            ClientSession session,
+            Packet packet)
+        {
+            var dto = packet.DeserializePayload<ReconnectRequestDto>();
+
+            async Task FailAsync(string message)
+            {
+                Console.WriteLine($"[Reconnect] Từ chối: {message}");
+                await session.SendAsync(Packet.Create(
+                    PacketType.ReconnectResponse,
+                    new ReconnectResponseDto { Success = false, Message = message }));
+            }
+
+            if (dto == null ||
+                string.IsNullOrWhiteSpace(dto.Username) ||
+                string.IsNullOrWhiteSpace(dto.ResumeToken))
+            {
+                await FailAsync("Yêu cầu nối lại không hợp lệ.");
+                return;
+            }
+
+            if (session.IsLoggedIn)
+            {
+                await FailAsync("Phiên này đã đăng nhập.");
+                return;
+            }
+
+            // Tìm phòng đang chờ đúng người này.
+            GameRoom? room = _roomManager.GetAllRooms().FirstOrDefault(r =>
+            {
+                var paused = r.PausedSessionId;
+                if (paused == null) return false;
+
+                var slot = r.Host.SessionId == paused ? r.Host : r.Player2;
+                return slot != null &&
+                       string.Equals(slot.Username, dto.Username.Trim(), StringComparison.OrdinalIgnoreCase);
+            });
+
+            if (room == null)
+            {
+                await FailAsync("Không có ván nào đang chờ bạn nối lại (có thể đã quá hạn).");
+                return;
+            }
+
+            ReconnectResponseDto? response = null;
+            ClientSession? opponent = null;
+            string failMessage = "";
+
+            lock (room.RoomLock)
+            {
+                var pausedId = room.PausedSessionId;
+                var oldSession = pausedId == null
+                    ? null
+                    : (room.Host.SessionId == pausedId ? room.Host : room.Player2);
+
+                if (oldSession == null ||
+                    room.State != RoomState.TurnBasedPlay)
+                {
+                    failMessage = "Ván đã kết thúc.";
+                }
+                else if (!ResumeTokens.Matches(oldSession.ResumeToken, dto.ResumeToken) ||
+                         !string.Equals(oldSession.Username, dto.Username.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    failMessage = "Token nối lại không đúng.";
+                }
+                else if (!OnlineUsers.TryLogin(oldSession.Username!, session))
+                {
+                    failMessage = "Tài khoản này đang được đăng nhập ở nơi khác.";
+                }
+                else
+                {
+                    string newToken = ResumeTokens.NewToken();
+
+                    session.UserId = oldSession.UserId;
+                    session.Username = oldSession.Username;
+                    session.IsLoggedIn = true;
+                    session.ResumeToken = newToken;
+                    oldSession.ResumeToken = null;   // token cũ chỉ dùng được một lần
+
+                    room.CancelGrace();
+                    room.ReplaceSession(oldSession.SessionId, session);
+
+                    // Lượt hiện tại tính lại đủ thời gian.
+                    room.StartOrResetTurnTimer(
+                        HandleTurnTimeoutAsync,
+                        TurnTimeLimitSeconds);
+
+                    int received = Math.Max(0, dto.ShotsReceived);
+                    var missed = room.ShotResults.Skip(received).ToList();
+
+                    string currentTurn = room.CurrentTurnSessionId == room.Host.SessionId
+                        ? GetDisplayName(room.Host)
+                        : GetDisplayName(room.Player2!);
+
+                    opponent = room.GetOpponent(session);
+
+                    response = new ReconnectResponseDto
+                    {
+                        Success = true,
+                        Message = "Đã nối lại ván.",
+                        RoomId = room.RoomId,
+                        NewResumeToken = newToken,
+                        CurrentTurnUsername = currentTurn,
+                        TimeLimitSeconds = TurnTimeLimitSeconds,
+                        MissedShots = missed
+                    };
+                }
+            }
+
+            if (response == null)
+            {
+                await FailAsync(failMessage);
+                return;
+            }
+
+            Console.WriteLine(
+                $"[Reconnect] {session.Username} đã nối lại phòng {room.RoomId}, gửi bù {response.MissedShots.Count} phát bắn.");
+
+            await session.SendAsync(Packet.Create(PacketType.ReconnectResponse, response));
+
+            // Gửi bù các phát bắn bị lỡ, rồi báo lượt hiện tại.
+            foreach (var shot in response.MissedShots)
+            {
+                await session.SendAsync(Packet.Create(PacketType.ShotResult, shot));
+            }
+
+            var turnPacket = Packet.Create(
+                PacketType.TurnChange,
+                new TurnChangedDto
+                {
+                    RoomId = room.RoomId,
+                    CurrentTurnUsername = response.CurrentTurnUsername,
+                    TimeLimitSeconds = TurnTimeLimitSeconds,
+                    Reason = "Reconnected"
+                });
+
+            await session.SendAsync(turnPacket);
+
+            if (opponent != null)
+            {
+                await opponent.SendAsync(Packet.Create(
+                    PacketType.OpponentReconnected,
+                    new OpponentReconnectDto
+                    {
+                        RoomId = room.RoomId,
+                        Username = session.Username ?? string.Empty,
+                        GraceSeconds = ReconnectGraceSeconds
+                    }));
+
+                await opponent.SendAsync(turnPacket);
             }
         }
 
@@ -770,6 +1050,9 @@ namespace Battleship.Server.Handlers
 
             lock (room.RoomLock)
             {
+                // Dừng bộ đếm giữ ván (nếu có): từ đây phòng được xử lý như một người đã rời.
+                room.CancelGrace();
+
                 // Xác định người chơi còn lại.
                 remainingPlayer = room.GetOpponent(session);
 

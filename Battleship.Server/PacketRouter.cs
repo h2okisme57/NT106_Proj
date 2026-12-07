@@ -37,7 +37,8 @@ public class PacketRouter
         PacketType.ResetPasswordRequest,
         PacketType.Ping,
         PacketType.Pong,
-        PacketType.GetLeaderboardRequest
+        PacketType.GetLeaderboardRequest,
+        PacketType.ReconnectRequest         // nối lại ván bằng token: người rớt mạng chưa đăng nhập trên kết nối mới (mục 4.9)
     };
 
     public async Task RouteAsync(ClientSession session, Packet packet)
