@@ -16,7 +16,7 @@ namespace Battleship.Client
         }
 
         // Chuyển qua màn hình trận đấu Battleship
-        public static void SwitchToGameScreen(MatchFoundDto? matchInfo = null)
+        public static void SwitchToGameScreen(MatchFoundDto? matchInfo = null, bool canKick = false)
         {
             frmMain mainForm = Application.OpenForms["frmMain"] as frmMain;
             if (mainForm == null) return;
@@ -32,14 +32,14 @@ namespace Battleship.Client
             // matchInfo != null -> Chế độ Online thật từ RoomWait (IsOnlineMode = true)
             mainForm.Controls.Clear();
 
-            var gameScreen = new BattleshipDesign(matchInfo);
+            var gameScreen = new BattleshipDesign(matchInfo) { CanKickInRoom = canKick };
             gameScreen.Dock = DockStyle.Fill;
             mainForm.Controls.Add(gameScreen);
             gameScreen.BringToFront();
         }
 
         // Quay trở về màn hình Lobby sau khi kết thúc trận đấu
-        public static void SwitchToLobby()
+        public static void SwitchToLobby(RoomInfoDto? waitingRoom = null, bool canKick = false)
         {
             frmMain mainForm = Application.OpenForms["frmMain"] as frmMain;
             if (mainForm == null) return;
@@ -56,7 +56,14 @@ namespace Battleship.Client
 
             mainForm.pnlContainer.Dock = DockStyle.Fill;
             mainForm.Controls.Add(mainForm.pnlContainer);
-            SwitchView(new Lobby());
+            var lobby = new Lobby();
+            SwitchView(lobby);
+            if (waitingRoom != null)
+            {
+                var roomWait = new RoomWait();
+                roomWait.ApplyRoom(waitingRoom, asHost: true, canKick: canKick);
+                lobby.ShowWaitingRoom(roomWait);
+            }
         }
 
         // Chuyển đổi màn hình hiển thị trong pnlContainer sang UserControl khác

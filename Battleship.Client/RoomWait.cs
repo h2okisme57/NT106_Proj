@@ -171,11 +171,11 @@ namespace Battleship.Client
         }
 
         // Gọi từ joinRoom.cs -> Mặc định asHost = false, người vào bằng JoinRoom luôn là Guest
-        public void ApplyRoom(RoomInfoDto room, bool asHost = false)
+        public void ApplyRoom(RoomInfoDto room, bool asHost = false, bool canKick = true)
         {
             if (!_roleLocked)
             {
-                _isHost = asHost;
+                _isHost = asHost && canKick;
                 _isHostSlot = asHost;
                 _roleLocked = true;
             }
@@ -230,7 +230,12 @@ namespace Battleship.Client
                 try
                 {
                     var update = packet.DeserializePayload<RoomUpdateDto>();
-                    if (update != null && update.Room != null)
+                    if (update == null) return;
+                    if (update.Room == null)
+                    {
+                        RunOnUI(CloseRoomWait);
+                    }
+                    else
                     {
                         UpdateRoomUI(update.Room);
                     }
@@ -533,7 +538,7 @@ namespace Battleship.Client
             Control? parent = this.Parent;
             if (parent != null)
             {
-                frmMain.SwitchToGameScreen(matchInfo);
+                frmMain.SwitchToGameScreen(matchInfo, _isHost);
                 parent.Controls.Remove(this);
             }
 
