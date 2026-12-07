@@ -357,7 +357,7 @@ namespace Battleship.Client
                 //    server mới là nơi kiểm tra BCrypt, khóa dò mật khẩu và chống đăng nhập trùng.
                 if (!NetworkManager.Instance.IsConnected)
                 {
-                    bool connected = await NetworkManager.Instance.ConnectAsync("127.0.0.1", 8000);
+                    bool connected = await NetworkManager.Instance.ConnectAsync();
                     if (!connected)
                     {
                         lblErrorTxt.ForeColor = BalatroRed;

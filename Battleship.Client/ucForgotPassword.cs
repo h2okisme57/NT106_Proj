@@ -134,7 +134,7 @@ namespace Battleship.Client
             ShowMessage(loadingText, Theme.Cyan);
             try
             {
-                if (!NetworkManager.Instance.IsConnected && !await NetworkManager.Instance.ConnectAsync("127.0.0.1", 8000))
+                if (!NetworkManager.Instance.IsConnected && !await NetworkManager.Instance.ConnectAsync())
                 {
                     ShowMessage("Không thể kết nối đến máy chủ!", Theme.Red);
                     return null;
