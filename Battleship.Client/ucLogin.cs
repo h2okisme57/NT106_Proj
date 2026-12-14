@@ -40,6 +40,10 @@ namespace Battleship.Client
         private bool isLockedOut = false;
         private LinkLabel llblForgot;
 
+        private Rectangle cardRect;
+        private Rectangle usernameSlotRect;
+        private Rectangle passwordSlotRect;
+
         public ucLogin()
         {
             InitializeComponent();
@@ -47,6 +51,7 @@ namespace Battleship.Client
             Applytheme();
             AddForgotPasswordLink();
             Theme.ApplyRetroFont(this);
+            LayoutControls();
             this.Load += ucLogin_Load;
         }
 
@@ -57,24 +62,23 @@ namespace Battleship.Client
 
             // Tiêu đề kiểu thẻ bài / arcade Balatro
             lblLoginLogoTxt.AutoSize = false;
-            lblLoginLogoTxt.Size = new Size(340, 44);
-            lblLoginLogoTxt.Location = new Point((this.Width - 340) / 2, 34);
             lblLoginLogoTxt.TextAlign = ContentAlignment.MiddleCenter;
             lblLoginLogoTxt.Font = FontManager.GetFont(16f, FontStyle.Bold);
             lblLoginLogoTxt.ForeColor = BalatroGold;
             lblLoginLogoTxt.BackColor = Color.Transparent;
 
             // Ô nhập liệu tối recessed
-            StyleInputBox(boxUsernameTxt, new Point(95, 126), 355);
-            StyleInputBox(boxPasswordTxt, new Point(95, 182), 355);
+            StyleInputBox(boxUsernameTxt);
+            StyleInputBox(boxPasswordTxt);
 
             // Link đăng ký
+            llblRegister.AutoSize = true;
             llblRegister.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
             llblRegister.BackColor = Color.Transparent;
+            llblRegister.LinkBehavior = LinkBehavior.NeverUnderline;
             llblRegister.LinkColor = BalatroCyan;
             llblRegister.ActiveLinkColor = Color.White;
             llblRegister.VisitedLinkColor = BalatroCyan;
-            llblRegister.Location = new Point(282, 232);
 
             // Nút LOGIN chunky 3D đỏ Balatro
             btnLogin.FlatStyle = FlatStyle.Flat;
@@ -85,7 +89,6 @@ namespace Battleship.Client
             btnLogin.ForeColor = Color.White;
             btnLogin.Font = FontManager.GetFont(11.5f, FontStyle.Bold);
             btnLogin.Size = new Size(176, 48);
-            btnLogin.Location = new Point((this.Width - 176) / 2, 286);
             btnLogin.Cursor = Cursors.Hand;
             btnLogin.Paint += (s, e) => DrawBalatroButtonChrome(btnLogin, e.Graphics, BalatroRed, BalatroRedDark);
 
@@ -98,7 +101,6 @@ namespace Battleship.Client
             btnOut.ForeColor = Color.White;
             btnOut.Font = FontManager.GetFont(9.5f, FontStyle.Bold);
             btnOut.Size = new Size(42, 34);
-            btnOut.Location = new Point(this.Width - 56, 14);
             btnOut.Cursor = Cursors.Hand;
             btnOut.Paint += (s, e) => DrawBalatroButtonChrome(btnOut, e.Graphics, BalatroRed, BalatroRedDark);
 
@@ -106,21 +108,104 @@ namespace Battleship.Client
             lblErrorTxt.BackColor = Color.Transparent;
             lblErrorTxt.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
             lblErrorTxt.ForeColor = BalatroRed;
-            lblErrorTxt.Location = new Point(45, 352);
-            lblErrorTxt.Size = new Size(this.Width - 90, 34);
             lblErrorTxt.TextAlign = ContentAlignment.MiddleCenter;
         }
 
-        private void StyleInputBox(TextBox tb, Point location, int width)
+        private void StyleInputBox(TextBox tb)
         {
             tb.BorderStyle = BorderStyle.None;
             tb.BackColor = BalatroInputBg;
             tb.ForeColor = BalatroMuted;
             tb.Font = FontManager.GetFont(10.5f, FontStyle.Regular);
-            tb.Location = new Point(location.X + 10, location.Y + 8);
-            tb.Size = new Size(width - 20, 22);
             tb.Enter += (s, e) => this.Invalidate();
             tb.Leave += (s, e) => this.Invalidate();
+        }
+
+        private void LayoutControls()
+        {
+            if (btnOut == null || boxUsernameTxt == null || boxPasswordTxt == null ||
+                llblRegister == null || btnLogin == null || lblErrorTxt == null || lblLoginLogoTxt == null)
+                return;
+
+            int w = this.ClientSize.Width;
+            int h = this.ClientSize.Height;
+            if (w <= 0 || h <= 0) return;
+
+            // 1. Nút X góc phải
+            btnOut.Location = new Point(w - btnOut.Width - 14, 14);
+
+            // 2. Card trung tâm căn đối xứng 2 bên
+            int cardMarginX = 40;
+            int cardTop = 82;
+            int cardHeight = Math.Min(264, h - cardTop - 50);
+            cardRect = new Rectangle(cardMarginX, cardTop, w - cardMarginX * 2, cardHeight);
+
+            // 3. Tiêu đề căn giữa theo card
+            lblLoginLogoTxt.Size = new Size(cardRect.Width, 44);
+            lblLoginLogoTxt.Location = new Point(cardRect.X, 30);
+
+            // 4. Hai ô nhập liệu căn đều mép trái/phải trong card
+            int inputPadX = 24;
+            int slotX = cardRect.X + inputPadX;
+            int slotW = cardRect.Width - inputPadX * 2;
+            int slotH = 38;
+
+            usernameSlotRect = new Rectangle(slotX, cardRect.Y + 24, slotW, slotH);
+            passwordSlotRect = new Rectangle(slotX, usernameSlotRect.Bottom + 14, slotW, slotH);
+
+            PositionInputInSlot(boxUsernameTxt, usernameSlotRect);
+            PositionInputInSlot(boxPasswordTxt, passwordSlotRect);
+
+            // 5. Căn 2 link theo chiều rộng chữ thật (sau khi đổi font retro)
+            int linkGap = 12;
+            int forgotW = llblForgot != null ? llblForgot.PreferredWidth : 0;
+            int registerW = llblRegister.PreferredWidth;
+            bool fitsOneRow = (forgotW + registerW + linkGap) <= slotW;
+
+            if (fitsOneRow)
+            {
+                int linkY = passwordSlotRect.Bottom + 12;
+                if (llblForgot != null)
+                    llblForgot.Location = new Point(slotX, linkY);
+
+                llblRegister.Location = new Point(slotX + slotW - registerW, linkY);
+
+                int linksBottom = linkY + llblRegister.PreferredHeight;
+                int btnTop = linksBottom + (cardRect.Bottom - linksBottom - btnLogin.Height) / 2;
+                btnLogin.Location = new Point(cardRect.X + (cardRect.Width - btnLogin.Width) / 2, btnTop);
+            }
+            else
+            {
+                // Nếu font quá rộng cho 1 hàng -> tự tách gọn: Quên MK dưới ô password, Đăng ký giữa dưới nút LOGIN
+                int forgotY = passwordSlotRect.Bottom + 8;
+                if (llblForgot != null)
+                    llblForgot.Location = new Point(slotX + slotW - forgotW, forgotY);
+
+                int btnTop = forgotY + (llblForgot?.PreferredHeight ?? 18) + 14;
+                btnLogin.Location = new Point(cardRect.X + (cardRect.Width - btnLogin.Width) / 2, btnTop);
+
+                int regY = btnLogin.Bottom + 14;
+                llblRegister.Location = new Point(cardRect.X + (cardRect.Width - registerW) / 2, regY);
+            }
+
+            // 6. Dòng thông báo lỗi căn giữa ngay dưới card
+            lblErrorTxt.Location = new Point(cardRect.X, cardRect.Bottom + 8);
+            lblErrorTxt.Size = new Size(cardRect.Width, 34);
+
+            this.Invalidate();
+        }
+
+        private static void PositionInputInSlot(TextBox tb, Rectangle slot)
+        {
+            tb.Width = slot.Width - 20;
+            int tbHeight = tb.PreferredHeight;
+            tb.Location = new Point(slot.X + 10, slot.Y + (slot.Height - tbHeight) / 2);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            LayoutControls();
         }
 
         private static void DrawBalatroButtonChrome(Button btn, Graphics g, Color faceColor, Color lipColor)
@@ -129,13 +214,11 @@ namespace Battleship.Client
             int w = btn.Width;
             int h = btn.Height;
 
-            // Viền dưới 3D đậm kiểu nút bấm Balatro
             using (var lipBrush = new SolidBrush(btn.Enabled ? lipColor : Color.FromArgb(55, 58, 64)))
             {
                 g.FillRectangle(lipBrush, 0, h - 5, w, 5);
             }
 
-            // Viền sáng mảnh ở mép trên & viền ngoài tối
             using (var topPen = new Pen(Color.FromArgb(90, 255, 255, 255), 1))
             using (var borderPen = new Pen(BalatroShadow, 2))
             {
@@ -147,6 +230,9 @@ namespace Battleship.Client
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            if (this.ClientSize.Width <= 0 || this.ClientSize.Height <= 0) return;
+            if (cardRect.IsEmpty) LayoutControls();
+
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.None;
 
@@ -174,7 +260,6 @@ namespace Battleship.Client
             }
 
             // 4. Card trung tâm chứa form đăng nhập + bóng đổ cứng
-            Rectangle cardRect = new Rectangle(58, 86, this.Width - 116, 260);
             Rectangle shadowRect = new Rectangle(cardRect.X + 5, cardRect.Y + 6, cardRect.Width, cardRect.Height);
 
             using (var shadowBrush = new SolidBrush(BalatroShadow))
@@ -187,14 +272,13 @@ namespace Battleship.Client
             }
 
             // 5. Viền slot cho 2 ô nhập liệu (đổi sang Cyan khi đang focus)
-            DrawInputSlot(g, boxUsernameTxt);
-            DrawInputSlot(g, boxPasswordTxt);
+            DrawInputSlot(g, usernameSlotRect, boxUsernameTxt.Focused);
+            DrawInputSlot(g, passwordSlotRect, boxPasswordTxt.Focused);
         }
 
-        private static void DrawInputSlot(Graphics g, TextBox tb)
+        private static void DrawInputSlot(Graphics g, Rectangle slotRect, bool isFocused)
         {
-            Rectangle slotRect = new Rectangle(tb.Left - 10, tb.Top - 8, tb.Width + 20, 38);
-            Color borderColor = tb.Focused ? BalatroCyan : BalatroInputBorder;
+            Color borderColor = isFocused ? BalatroCyan : BalatroInputBorder;
 
             using (var bgBrush = new SolidBrush(BalatroInputBg))
             using (var borderPen = new Pen(borderColor, 2))
@@ -204,7 +288,6 @@ namespace Battleship.Client
             }
         }
 
-        // Liên kết "Quên mật khẩu?" thêm bằng code (không sửa Designer), đặt cùng hàng với "Chưa có tài khoản?"
         private void AddForgotPasswordLink()
         {
             llblForgot = new LinkLabel();
@@ -216,7 +299,6 @@ namespace Battleship.Client
             llblForgot.LinkColor = BalatroGold;
             llblForgot.ActiveLinkColor = Color.White;
             llblForgot.VisitedLinkColor = BalatroGold;
-            llblForgot.Location = new Point(85, llblRegister.Location.Y);
             llblForgot.LinkClicked += llblForgot_LinkClicked;
             this.Controls.Add(llblForgot);
         }
@@ -237,8 +319,8 @@ namespace Battleship.Client
         {
             this.ActiveControl = null;
 
-            SendMessage(boxUsernameTxt.Handle, EM_SETMARGINS, (IntPtr)EC_LEFTMARGIN, (IntPtr)10);
-            SendMessage(boxPasswordTxt.Handle, EM_SETMARGINS, (IntPtr)EC_LEFTMARGIN, (IntPtr)10);
+            SendMessage(boxUsernameTxt.Handle, EM_SETMARGINS, (IntPtr)EC_LEFTMARGIN, (IntPtr)4);
+            SendMessage(boxPasswordTxt.Handle, EM_SETMARGINS, (IntPtr)EC_LEFTMARGIN, (IntPtr)4);
 
             boxUsernameTxt.Text = "Tên đăng nhập";
             boxUsernameTxt.ForeColor = BalatroMuted;
@@ -255,6 +337,8 @@ namespace Battleship.Client
 
             this.Click += LoseFocus_Click;
             AttachClickToAllControls(this);
+
+            LayoutControls();
         }
 
         private void AttachClickToAllControls(Control container)
