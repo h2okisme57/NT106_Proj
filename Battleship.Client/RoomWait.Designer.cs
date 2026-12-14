@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class RoomWait
     {
@@ -148,7 +148,7 @@
             // RoomWait
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = SystemColors.AppWorkspace;
             Controls.Add(btnKick);
             Controls.Add(btnOut);

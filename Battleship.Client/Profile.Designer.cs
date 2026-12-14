@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class Profile
     {
@@ -110,7 +110,7 @@
             // Profile
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.White;
             Controls.Add(lblProfiletxt);
             Controls.Add(label1);

@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class ucLogin
     {
@@ -81,7 +81,7 @@
             llblRegister.Size = new Size(163, 25);
             llblRegister.TabIndex = 5;
             llblRegister.TabStop = true;
-            llblRegister.Text = "Chưa có tài khoản?";
+            llblRegister.Text = "Chua c� t�i kho?n?";
             llblRegister.LinkClicked += llblRegister_LinkClicked;
             // 
             // btnLogin
@@ -124,7 +124,7 @@
             // ucLogin
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.White;
             BorderStyle = BorderStyle.FixedSingle;
             Controls.Add(btnOut);

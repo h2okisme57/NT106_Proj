@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client;
+namespace Battleship.Client;
 
 partial class frmMain
 {
@@ -43,7 +43,7 @@ partial class frmMain
         // frmMain
         // 
         AutoScaleDimensions = new SizeF(10F, 25F);
-        AutoScaleMode = AutoScaleMode.Font;
+        AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(978, 644);
         Controls.Add(pnlContainer);
         Name = "frmMain";

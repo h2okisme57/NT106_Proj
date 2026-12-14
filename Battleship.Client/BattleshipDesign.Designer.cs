@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class BattleshipDesign
     {
@@ -1227,7 +1227,7 @@
             // BattleshipDesign
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.FromArgb(11, 36, 71);
             Controls.Add(boxChat);
             Controls.Add(chatPanel);

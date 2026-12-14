@@ -1,4 +1,4 @@
-Ôªønamespace Battleship.Client
+namespace Battleship.Client
 {
     partial class ucRegister
     {
@@ -75,7 +75,7 @@
             llblLogin.Size = new Size(144, 25);
             llblLogin.TabIndex = 11;
             llblLogin.TabStop = true;
-            llblLogin.Text = "ƒê√£ c√≥ t√†i kho·∫£n?";
+            llblLogin.Text = "–„ cÛ t‡i kho?n?";
             llblLogin.LinkClicked += llblLogin_LinkClicked;
             // 
             // boxUsernameTxt
@@ -141,7 +141,7 @@
             // ucRegister
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.White;
             Controls.Add(btnOut);
             Controls.Add(boxConfirmPassword);

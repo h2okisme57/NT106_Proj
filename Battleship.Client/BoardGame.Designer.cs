@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class BoardGame
     {
@@ -63,7 +63,7 @@
             // BoardGame
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             Controls.Add(tableGame);
             Name = "BoardGame";
             Size = new Size(644, 644);
