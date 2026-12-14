@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class ucNgrokConnect
     {
@@ -29,7 +29,7 @@
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
-            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
         }
 
         #endregion

@@ -1,4 +1,4 @@
-﻿namespace Battleship.Client
+namespace Battleship.Client
 {
     partial class Lobby
     {
@@ -132,7 +132,7 @@
             // Lobby
             // 
             AutoScaleDimensions = new SizeF(10F, 25F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleMode = AutoScaleMode.None;
             BackgroundImage = Properties.Resources.sonia_wisniewska_background_4k;
             BackgroundImageLayout = ImageLayout.Stretch;
             Controls.Add(btnLeaderBoard);

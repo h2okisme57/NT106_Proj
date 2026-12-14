@@ -98,7 +98,7 @@ Client luôn kết nối tới `127.0.0.1:8000`, nên Server phải chạy **tr�
 | Ghép trận | Tìm trận ngẫu nhiên (Matchmaking) | Xong |
 | Giao tiếp | Chat sảnh | Xong |
 | Giao tiếp | Chat trong trận | Xong |
-| Gameplay | Xếp tàu, bắn theo lượt (30 giây mỗi lượt), tự xử thắng khi mất kết nối | Xong (không có hiệu ứng sương riêng, Server chỉ báo Hit/Miss) |
+| Gameplay | Xếp tàu, bắn theo lượt (30 giây mỗi lượt), tự xử thắng khi mất kết nối | Xong (không làm sương mù vì che ô sẽ khó nhìn các ô bắn trượt; chỉ không hiện tàu đối phương, Server chỉ báo Hit/Miss) |
 | Mạng | Heartbeat Ping/Pong 5 giây, ngắt phiên sau 15 giây im lặng | Xong |
 | Thống kê | Bảng xếp hạng (REST Supabase, hoặc qua Server khi dùng SQLite) | Xong |
 | Thống kê | Lưu lịch sử đấu, thắng, thua, điểm | Xong |
