@@ -69,7 +69,7 @@ namespace Battleship.Client
             StyleInputBox(boxPasswordTxt, new Point(95, 182), 355);
 
             // Link đăng ký
-            llblRegister.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+            llblRegister.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
             llblRegister.BackColor = Color.Transparent;
             llblRegister.LinkColor = BalatroCyan;
             llblRegister.ActiveLinkColor = Color.White;
