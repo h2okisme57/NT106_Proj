@@ -18,8 +18,18 @@ namespace Battleship.Client
         // Phông pixel không có dấu tiếng Việt: chữ nào có tiếng Việt thì dùng phông này
         public const string VietnameseFamily = "Segoe UI";
 
+        // Danh sách Font do GetVietnameseFont tạo ra, để Theme phân biệt với font Segoe UI mặc định của WinForms
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Font, object> _viFonts =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Font, object>();
+
         public static Font GetVietnameseFont(float size, FontStyle style = FontStyle.Regular)
-            => new Font(VietnameseFamily, size, style, GraphicsUnit.Point);
+        {
+            var f = new Font(VietnameseFamily, size, style, GraphicsUnit.Point);
+            _viFonts.Add(f, null);
+            return f;
+        }
+
+        public static bool IsVietnameseFont(Font f) => f != null && _viFonts.TryGetValue(f, out _);
 
         // Chuỗi có ký tự ngoài ASCII (dấu tiếng Việt) thì cần phông Segoe UI
         public static bool NeedsVietnamese(string text)

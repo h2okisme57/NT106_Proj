@@ -27,7 +27,7 @@ namespace Battleship.Client
             Applytheme();
             Theme.ApplyRetroFont(this);
             llblLogin.Text = "Đã có tài khoản?";
-            llblLogin.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
+            llblLogin.Font = FontManager.GetVietnameseFont(9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
             this.Load += ucRegister_Load;
         }
 
@@ -49,7 +49,7 @@ namespace Battleship.Client
             StyleRegisterInput(boxPasswordTxt, new Point(95, 188), 355);
             StyleRegisterInput(boxConfirmPassword, new Point(95, 236), 355);
 
-            llblLogin.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
+            llblLogin.Font = FontManager.GetVietnameseFont(9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
             llblLogin.BackColor = Color.Transparent;
             llblLogin.LinkColor = Theme.Cyan;
             llblLogin.ActiveLinkColor = Color.White;
@@ -65,7 +65,7 @@ namespace Battleship.Client
             Theme.StyleButton(btnOut, Theme.Red, Theme.RedDark, 9.5f);
 
             lblErrorTxt.BackColor = Color.Transparent;
-            lblErrorTxt.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+            lblErrorTxt.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
             lblErrorTxt.ForeColor = Theme.Red;
             lblErrorTxt.Location = new Point(45, 396);
             lblErrorTxt.Size = new Size(this.Width - 90, 34);
@@ -302,7 +302,25 @@ namespace Battleship.Client
                 {
                     var regRes = responsePacket.DeserializePayload<RegisterResponseDto>();
 
-                    if (regRes != null && regRes.Success)
+                    if (regRes != null && regRes.Success && regRes.NeedVerify)
+                    {
+                        // Server đã gửi mã tới email: nhập mã để xác nhận email chính chủ rồi tài khoản mới được tạo
+                        lblErrorTxt.ForeColor = Theme.Cyan;
+                        lblErrorTxt.Text = regRes.Message;
+                        string verifyMsg = await EmailCodeDialog.AskAsync(this.FindForm(), user, regRes.Message);
+                        if (verifyMsg == null)
+                        {
+                            lblErrorTxt.ForeColor = Theme.Red;
+                            lblErrorTxt.Text = "Chưa xác nhận email nên tài khoản chưa được tạo.";
+                            return;
+                        }
+                        lblErrorTxt.ForeColor = Theme.Green;
+                        lblErrorTxt.Text = "Đăng ký thành công! Đang chuyển sang Đăng nhập...";
+
+                        await Task.Delay(1000); // Dừng một lát để người dùng đọc thông báo
+                        SwitchToLogin();
+                    }
+                    else if (regRes != null && regRes.Success)
                     {
                         lblErrorTxt.ForeColor = Theme.Green;
                         lblErrorTxt.Text = "Đăng ký thành công! Đang chuyển sang Đăng nhập...";

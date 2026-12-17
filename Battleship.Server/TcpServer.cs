@@ -58,6 +58,9 @@ public class TcpServer
         _router.Register(PacketType.RegisterRequest, authHandler);
         _router.Register(PacketType.LogoutRequest, authHandler);
 
+        // Xác nhận email khi đăng ký
+        _router.Register(PacketType.VerifyRegisterRequest, new EmailVerifyHandler());
+
         // Hoàng - Password Reset
         var passwordResetHandler = new PasswordResetHandler();
 

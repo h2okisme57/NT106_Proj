@@ -12,7 +12,7 @@ namespace Battleship.Client
     /// </summary>
     internal sealed class ResponsiveScaler
     {
-        private sealed class Item { public Rectangle Bounds; public Font Font; public Font Applied; }
+        private sealed class Item { public Rectangle Bounds; public Font Font; public Font Applied; public Padding Padding; }
 
         private readonly Control _root;
         private readonly Size _design;
@@ -37,7 +37,7 @@ namespace Battleship.Client
             foreach (Control c in parent.Controls)
             {
                 if (c.Dock == DockStyle.None)
-                    _items[c] = new Item { Bounds = c.Bounds, Font = c.Font };
+                    _items[c] = new Item { Bounds = c.Bounds, Font = c.Font, Padding = c.Padding };
                 Record(c);
             }
         }
@@ -71,6 +71,9 @@ namespace Battleship.Client
                         int y = (int)Math.Round(it.Bounds.Y * s) + (c.Parent == _root ? offY : 0);
                         c.SetBounds(x, y, w, h);
                     }
+                    if (c is ButtonBase)
+                        c.Padding = new Padding((int)Math.Round(it.Padding.Left * s), (int)Math.Round(it.Padding.Top * s),
+                                                (int)Math.Round(it.Padding.Right * s), (int)Math.Round(it.Padding.Bottom * s));
                     if (Math.Abs(s - 1f) > 0.01f && it.Font != null)
                     {
                         float size = Math.Max(5f, it.Font.Size * s);

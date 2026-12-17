@@ -57,9 +57,9 @@ namespace Battleship.Client
             boxChat.KeyDown += boxChat_KeyDown;
 
             // Hai nút đăng nhập / đăng ký ngay trên menu chính
-            btnLogin = new Button { Name = "btnLogin", Text = "Login", Location = new Point(0, 520), Size = new Size(172, 33), TabIndex = 11 };
+            btnLogin = new Button { Name = "btnLogin", Text = "Login", Location = new Point(0, 520), Size = new Size(140, 33), TabIndex = 11 };
             btnLogin.Click += btnLogin_Click;
-            btnSignUp = new Button { Name = "btnSignUp", Text = "Sign Up", Location = new Point(172, 520), Size = new Size(172, 33), TabIndex = 13 };
+            btnSignUp = new Button { Name = "btnSignUp", Text = "Sign Up", Location = new Point(140, 520), Size = new Size(204, 33), TabIndex = 13 };
             btnSignUp.Click += btnSignUp_Click;
             this.Controls.Add(btnLogin);
             this.Controls.Add(btnSignUp);
@@ -81,8 +81,6 @@ namespace Battleship.Client
             lblChatToggle.Font = FontManager.GetFont(14f, FontStyle.Regular);
             boxChat.Visible = false;
             HookOutsideClick(this);
-            _scaler = ResponsiveScaler.Attach(this, LockedSize);
-            this.Resize += (s, e) => Invalidate();
             UpdateAuthButtons();
 
             Color textColorBtn = ColorTranslator.FromHtml("#F4D35E");
@@ -100,7 +98,7 @@ namespace Battleship.Client
                 {
                     btn.UseCompatibleTextRendering = true;
                     // Bỏ khoảng trắng thừa và không dùng Bold giả: Bold làm đo sai độ rộng nên mất chữ cuối (Room, Board, Opponent)
-                    btn.Text = btn.Text.Trim();
+                    btn.Text = btn.Text.Trim() + "  "; // 2 dấu cách cuối chống mất chữ cuối khi GDI+ đo sai độ rộng phông pixel
                     btn.Font = FontManager.GetFont(14f, FontStyle.Regular);
                     btn.FlatStyle = FlatStyle.Flat;
                     btn.BackColor = Color.Transparent;
@@ -113,6 +111,17 @@ namespace Battleship.Client
                 }
 
             }
+            // Hai nút Login / Sign Up nằm chung một hàng nên lề trái nhỏ hơn để chữ không bị cắt
+            btnLogin.Padding = new Padding(30, 0, 0, 0);
+            btnSignUp.Padding = new Padding(8, 0, 0, 0);
+            btnLogin.Size = new Size(165, 33);
+            btnSignUp.Location = new Point(165, 520);
+            btnSignUp.Size = new Size(179, 33);
+
+            // Attach SAU khi đã đặt xong phông, padding của mọi nút để scaler ghi đúng giá trị gốc
+            _scaler = ResponsiveScaler.Attach(this, LockedSize);
+            this.Resize += (s, e) => Invalidate();
+
             this.BeginInvoke(new Action(() =>
             {
                 if (this.IsDisposed) return;

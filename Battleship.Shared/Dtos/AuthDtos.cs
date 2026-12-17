@@ -39,6 +39,23 @@ public class RegisterResponseDto
 {
     public bool Success { get; set; }
     public string Message { get; set; } = string.Empty;
+
+    // true: Server đã gửi mã xác nhận tới email, tài khoản CHƯA được tạo; Client phải nhập mã (VerifyRegisterRequest)
+    public bool NeedVerify { get; set; }
+}
+
+// ===== Xác nhận email khi đăng ký =====
+
+public class VerifyRegisterRequestDto
+{
+    public string Username { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;          // mã 6 số nhận qua email
+}
+
+public class VerifyRegisterResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
 }
 
 // ===== Quên mật khẩu: bước 1 xin mã, bước 2 đặt mật khẩu mới =====
