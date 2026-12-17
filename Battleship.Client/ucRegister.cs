@@ -27,7 +27,7 @@ namespace Battleship.Client
             Applytheme();
             Theme.ApplyRetroFont(this);
             llblLogin.Text = "Đã có tài khoản?";
-            llblLogin.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
+            llblLogin.Font = FontManager.GetVietnameseFont(9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
             this.Load += ucRegister_Load;
         }
 
@@ -49,7 +49,7 @@ namespace Battleship.Client
             StyleRegisterInput(boxPasswordTxt, new Point(95, 188), 355);
             StyleRegisterInput(boxConfirmPassword, new Point(95, 236), 355);
 
-            llblLogin.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
+            llblLogin.Font = FontManager.GetVietnameseFont(9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
             llblLogin.BackColor = Color.Transparent;
             llblLogin.LinkColor = Theme.Cyan;
             llblLogin.ActiveLinkColor = Color.White;

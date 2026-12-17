@@ -262,10 +262,9 @@ namespace Battleship.Client
 
             // Chữ có dấu tiếng Việt (hoặc control đã được gán Segoe UI) giữ phông Segoe UI vì phông pixel thiếu dấu
             bool vietnamese = root.Font != null &&
-                (string.Equals(root.Font.FontFamily.Name, FontManager.VietnameseFamily, StringComparison.OrdinalIgnoreCase)
+                (FontManager.IsVietnameseFont(root.Font)
                  || root is TextBox || FontManager.NeedsVietnamese(root.Text));
-            if (vietnamese && root.Font != null &&
-                !string.Equals(root.Font.FontFamily.Name, FontManager.VietnameseFamily, StringComparison.OrdinalIgnoreCase))
+            if (vietnamese && root.Font != null && !FontManager.IsVietnameseFont(root.Font))
             {
                 root.Font = FontManager.GetVietnameseFont(root.Font.Size, root.Font.Style);
             }
