@@ -9,13 +9,10 @@ namespace Battleship.Client
 {
     internal static class Theme
     {
-        private static readonly PrivateFontCollection _retroPfc = new PrivateFontCollection();
-        private static FontFamily _retroFamily;
-        private static string _retroFamilyName;
-        private static bool _retroFontChecked = false;
+        private static string _retroFamilyName = FontManager.DefaultVietnameseFontFamily;
 
         // Biến kiểm soát kích thước phông chữ chung cho toàn bộ UI (VD: 0.75f - 1.0f)
-        public static float RetroFontScale = 0.84f;
+        public static float RetroFontScale = 1.0f;
         public static float MinRetroFontSize = 6f;
 
         // Nền biển sâu chuyển sắc từ xanh đại dương đậm xuống đáy biển
@@ -47,62 +44,15 @@ namespace Battleship.Client
         public static readonly Color Text = Color.FromArgb(232, 244, 252);
         public static readonly Color Muted = Color.FromArgb(156, 202, 232);
 
-        private static void EnsureRetroFontLoaded()
-        {
-            if (_retroFontChecked) return;
-            _retroFontChecked = true;
-
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string[] candidates =
-            {
-                Path.Combine(baseDir, "retrogaming.ttf"),
-                Path.Combine(baseDir, "Fonts", "retrogaming.ttf"),
-                Path.Combine(baseDir, "Resources", "retrogaming.ttf"),
-                Path.Combine(baseDir, "Assets", "retrogaming.ttf"),
-                Path.Combine(baseDir, "Retro Gaming.ttf"),
-                Path.Combine(baseDir, "Fonts", "Retro Gaming.ttf")
-            };
-
-            foreach (string path in candidates)
-            {
-                if (File.Exists(path))
-                {
-                    try
-                    {
-                        _retroPfc.AddFontFile(path);
-                        if (_retroPfc.Families.Length > 0)
-                        {
-                            _retroFamily = _retroPfc.Families[0];
-                            _retroFamilyName = _retroFamily.Name;
-                            return;
-                        }
-                    }
-                    catch
-                    {
-                        // Bỏ qua nếu file lỗi và chuyển sang fallback
-                    }
-                }
-            }
-        }
-
         public static Font GetRetroFont(float size, FontStyle style = FontStyle.Regular)
         {
-            EnsureRetroFontLoaded();
-
             float scaledSize = Math.Max(MinRetroFontSize, size * RetroFontScale);
-
-            if (_retroFamily != null)
+            Font font = FontManager.GetFontRaw(scaledSize, style);
+            if (string.IsNullOrEmpty(_retroFamilyName) && font != null)
             {
-                FontStyle safeStyle = _retroFamily.IsStyleAvailable(style) ? style : FontStyle.Regular;
-                return new Font(_retroFamily, scaledSize, safeStyle, GraphicsUnit.Point);
+                _retroFamilyName = font.FontFamily.Name;
             }
-
-            Font fallback = FontManager.GetFontRaw(scaledSize, style);
-            if (string.IsNullOrEmpty(_retroFamilyName) && fallback != null)
-            {
-                _retroFamilyName = fallback.FontFamily.Name;
-            }
-            return fallback;
+            return font;
         }
 
         public static void DrawCrtBackground(Graphics g, Rectangle bounds, bool withOuterFrame = true)
@@ -238,8 +188,6 @@ namespace Battleship.Client
         public static void ApplyRetroFont(Control root)
         {
             if (root == null) return;
-
-            EnsureRetroFontLoaded();
 
             if (root is Label lbl)
             {
