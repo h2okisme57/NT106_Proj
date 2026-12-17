@@ -55,7 +55,10 @@ public enum PacketType
     ReconnectRequest,
     ReconnectResponse,
     OpponentReconnecting,       // đối thủ rớt mạng, đang chờ nối lại
-    OpponentReconnected         // đối thủ đã nối lại
+    OpponentReconnected,        // đối thủ đã nối lại
+    // ----- Xác nhận email khi đăng ký (OTP) -----
+    VerifyRegisterRequest,      // gửi tên + mã 6 số nhận qua email
+    VerifyRegisterResponse
 }
 
 public class Packet

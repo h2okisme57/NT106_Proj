@@ -33,6 +33,7 @@ public class PacketRouter
         PacketType.Handshake,
         PacketType.LoginRequest,
         PacketType.RegisterRequest,
+        PacketType.VerifyRegisterRequest,   // nhập mã xác nhận email khi đăng ký (chưa có tài khoản nên chưa đăng nhập)
         PacketType.ForgotPasswordRequest,   // quên mật khẩu thì đương nhiên chưa đăng nhập được
         PacketType.ResetPasswordRequest,
         PacketType.Ping,

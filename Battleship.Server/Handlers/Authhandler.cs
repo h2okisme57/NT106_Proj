@@ -38,6 +38,20 @@ namespace Battleship.Server.Handlers
         // Cho chạy tối đa bằng số lõi CPU, người đến sau xếp hàng chờ (chờ bất đồng bộ nên không chiếm luồng).
         private static readonly SemaphoreSlim _bcryptGate = new SemaphoreSlim(Environment.ProcessorCount);
 
+        // Băm mật khẩu cũng qua cổng giới hạn BCrypt, giống lúc kiểm tra mật khẩu
+        private static async Task<string> HashPasswordLimitedAsync(string plain)
+        {
+            await _bcryptGate.WaitAsync();
+            try
+            {
+                return await Task.Run(() => PasswordHelper.HashPassword(plain));
+            }
+            finally
+            {
+                _bcryptGate.Release();
+            }
+        }
+
         private static async Task<bool> VerifyPasswordLimitedAsync(string plain, string hash)
         {
             await _bcryptGate.WaitAsync();
@@ -202,38 +216,13 @@ namespace Battleship.Server.Handlers
             // Mỗi lần gọi đăng ký (kể cả thành công) đều tính vào giới hạn của IP
             _registerLimiter.RegisterFailure(ipKey);
 
-            using (var db = new AppDbContext())
-            {
-                string lower = name.ToLowerInvariant();
-
-                // Không phân biệt hoa thường để không ai đăng ký "Admin" giả mạo "admin"
-                if (db.Users.Any(u => u.Username.ToLower() == lower))
-                {
-                    await SendRegisterAsync(session, false, "Tên tài khoản đã tồn tại!");
-                    return;
-                }
-
-                var newUser = new User
-                {
-                    Username = name,
-                    Password = PasswordHelper.HashPassword(req.Password),
-                    Email = req.Email.Trim().ToLowerInvariant()
-                };
-                db.Users.Add(newUser);
-
-                try
-                {
-                    db.SaveChanges();
-                }
-                catch (DbUpdateException)
-                {
-                    // 2 người đăng ký cùng 1 tên trong cùng 1 tích tắc: DB có ràng buộc UNIQUE nên 1 người bị lỗi ở đây
-                    await SendRegisterAsync(session, false, "Tên tài khoản đã tồn tại!");
-                    return;
-                }
-            }
-
-            await SendRegisterAsync(session, true, "Đăng ký thành công!");
+            // Chưa tạo tài khoản ngay: gửi mã xác nhận tới email trước, tài khoản chỉ được ghi khi nhập đúng mã
+            // (EmailVerifyHandler xử lý phần kiểm tra trùng tên/email, gửi mã và tạo tài khoản sau khi xác nhận).
+            // Băm mật khẩu ở đây (có giới hạn BCrypt) để Server không giữ mật khẩu gốc trong bộ nhớ.
+            string hash = await HashPasswordLimitedAsync(req.Password);
+            var (ok, message) = await EmailVerifyHandler.BeginAsync(session, name, hash, req.Email);
+            var res = new RegisterResponseDto { Success = ok, Message = message, NeedVerify = ok };
+            await session.SendAsync(new Packet { Type = PacketType.RegisterResponse, Payload = JsonSerializer.Serialize(res) });
         }
 
         // Lấy địa chỉ IP của client (bỏ số cổng để cùng 1 máy mở nhiều kết nối vẫn tính chung)
