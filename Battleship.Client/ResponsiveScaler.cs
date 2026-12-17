@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Battleship.Client
@@ -18,6 +20,10 @@ namespace Battleship.Client
         private readonly Size _design;
         private readonly Dictionary<Control, Item> _items = new Dictionary<Control, Item>();
         private bool _applying;
+        private Size _lastSize = Size.Empty;
+
+        [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int WM_SETREDRAW = 0x000B;
 
         public float Scale { get; private set; } = 1f;
 
@@ -45,16 +51,23 @@ namespace Battleship.Client
         public void Apply()
         {
             if (_applying || _root.IsDisposed || _root.Width <= 0 || _root.Height <= 0) return;
+            if (_root.Size == _lastSize) return;   // kích thước không đổi thì không làm lại
+            _lastSize = _root.Size;
             _applying = true;
+            // Tắt vẽ và tạm dừng layout của MỌI container trong lúc đổi kích thước: nếu chỉ dừng ở gốc thì mỗi lần đổi
+            // một control, các bảng lồng nhau lại tự bố trí lại (hàng trăm lần), làm đứng vài giây và vẽ từng mảng nhỏ.
+            var containers = new HashSet<Control> { _root };
+            foreach (var c in _items.Keys) if (c.Parent != null) containers.Add(c.Parent);
+            if (_root.IsHandleCreated) SendMessage(_root.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+            foreach (var c in containers) c.SuspendLayout();
             try
             {
                 float s = Math.Min((float)_root.Width / _design.Width, (float)_root.Height / _design.Height);
-                if (s <= 0.05f) return;
+                s = Math.Max(s, 0.05f);
                 Scale = s;
                 int offX = (int)((_root.Width - _design.Width * s) / 2);
                 int offY = (int)((_root.Height - _design.Height * s) / 2);
 
-                _root.SuspendLayout();
                 foreach (var kv in _items)
                 {
                     Control c = kv.Key; Item it = kv.Value;
@@ -96,10 +109,18 @@ namespace Battleship.Client
                     if (_items.ContainsKey(c) || c.Dock != DockStyle.None) continue;
                     c.Location = new Point((_root.Width - c.Width) / 2, (_root.Height - c.Height) / 2);
                 }
-                _root.ResumeLayout(true);
-                _root.Invalidate(true);
+                foreach (var c in containers) c.ResumeLayout(false);
+                _root.PerformLayout();
             }
-            finally { _applying = false; }
+            finally
+            {
+                _applying = false;
+                if (_root.IsHandleCreated)
+                {
+                    SendMessage(_root.Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+                    _root.Invalidate(true);
+                }
+            }
         }
     }
 }
