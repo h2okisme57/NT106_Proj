@@ -470,7 +470,7 @@ namespace Battleship.Client
                     {
                         IsPlacementPhase = false;
                         RefreshBoardVisuals();
-                        MessageBox.Show("Đã bố trí xong hạm đội 5 tàu!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        ThemedBox.Show("Đã bố trí xong hạm đội 5 tàu!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         OnAllShipsPlaced?.Invoke();
                     }
                 }

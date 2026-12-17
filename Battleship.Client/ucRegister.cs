@@ -26,6 +26,8 @@ namespace Battleship.Client
             AddEmailBox();
             Applytheme();
             Theme.ApplyRetroFont(this);
+            llblLogin.Text = "Đã có tài khoản?";
+            llblLogin.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
             this.Load += ucRegister_Load;
         }
 

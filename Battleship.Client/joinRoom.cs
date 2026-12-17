@@ -154,7 +154,7 @@ namespace Battleship.Client
                     {
                         // Hiển thị lý do lỗi từ Server (ví dụ: Phòng đã đầy, Chủ phòng đã thoát...)
                         string errorMsg = response?.Message ?? "Không thể tham gia phòng này!";
-                        MessageBox.Show(errorMsg, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        ThemedBox.Show(errorMsg, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
                         // Làm mới lại danh sách phòng vì dữ liệu hiện tại có thể đã cũ
                         _ = RequestRoomListAsync();

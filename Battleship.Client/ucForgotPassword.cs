@@ -73,6 +73,7 @@ namespace Battleship.Client
 
             SetStep2Enabled(false);
             Theme.ApplyRetroFont(this);
+            llblBack.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // phông pixel không có dấu tiếng Việt
         }
 
         protected override void OnPaint(PaintEventArgs e)

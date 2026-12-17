@@ -105,7 +105,7 @@ namespace Battleship.Client
 
             testBoard.OnCellClicked += (col, row) =>
             {
-                MessageBox.Show($"Bạn vừa bấm vào ô: Cột {col} - Hàng {row}", "Test Click", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ThemedBox.Show($"Bạn vừa bấm vào ô: Cột {col} - Hàng {row}", "Test Click", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
             testForm.Controls.Add(testBoard);

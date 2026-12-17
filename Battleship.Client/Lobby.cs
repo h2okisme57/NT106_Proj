@@ -23,6 +23,9 @@ namespace Battleship.Client
         private FlowLayoutPanel chatPanel;
         private Button btnLogin;
         private Button btnSignUp;
+        private Label lblChatToggle;
+        private bool _chatOpen = false;
+        private bool _hasNewChat = false;
 
 
         // màu cho logo Battleship
@@ -56,12 +59,17 @@ namespace Battleship.Client
             boxChat.KeyDown += boxChat_KeyDown;
 
             // Hai nút đăng nhập / đăng ký ngay trên menu chính
-            btnLogin = new Button { Name = "btnLogin", Text = "Login", Location = new Point(0, 520), Size = new Size(344, 33), TabIndex = 11 };
+            btnLogin = new Button { Name = "btnLogin", Text = "Login", Location = new Point(0, 520), Size = new Size(172, 33), TabIndex = 11 };
             btnLogin.Click += btnLogin_Click;
-            btnSignUp = new Button { Name = "btnSignUp", Text = "Sign Up", Location = new Point(0, 557), Size = new Size(344, 33), TabIndex = 12 };
+            btnSignUp = new Button { Name = "btnSignUp", Text = "Sign Up", Location = new Point(172, 520), Size = new Size(172, 33), TabIndex = 13 };
             btnSignUp.Click += btnSignUp_Click;
             this.Controls.Add(btnLogin);
             this.Controls.Add(btnSignUp);
+
+            // Chữ "Chat" ở góc dưới bên phải: bấm vào mới hiện khung chat, bấm ra ngoài thì ẩn
+            lblChatToggle = new Label { Name = "lblChatToggle", Text = "Chat", AutoSize = false, Location = new Point(858, 600), Size = new Size(110, 36), TextAlign = ContentAlignment.MiddleRight, Cursor = Cursors.Hand, BackColor = Color.Transparent, ForeColor = ColorTranslator.FromHtml("#F4D35E") };
+            lblChatToggle.Click += (s, e) => { if (_chatOpen) CloseChat(); else OpenChat(); };
+            this.Controls.Add(lblChatToggle);
 
             
         }
@@ -71,6 +79,11 @@ namespace Battleship.Client
             Theme.ApplyRetroFont(this);
             boxChat.BorderStyle = BorderStyle.None;
             CreateTransparentChatBox();
+            lblChatToggle.UseCompatibleTextRendering = true;
+            lblChatToggle.Font = FontManager.GetFont(14f, FontStyle.Regular);
+            boxChat.Visible = false;
+            HookOutsideClick(this);
+            UpdateAuthButtons();
 
             Color textColorBtn = ColorTranslator.FromHtml("#F4D35E");
             _logoFont = FontManager.GetFont(40f, FontStyle.Bold);
@@ -206,7 +219,7 @@ namespace Battleship.Client
                             string err = string.IsNullOrWhiteSpace(res?.Message)
                                 ? "Đăng xuất thất bại."
                                 : res.Message;
-                            MessageBox.Show(err, "Lỗi đăng xuất", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            ThemedBox.Show(err, "Lỗi đăng xuất", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         }
                     }));
                 }
@@ -224,7 +237,8 @@ namespace Battleship.Client
 
             // 1. Xóa thông tin người chơi hiện tại
             isLoggedIn = false;
-            PlayerProfile.CurrentUser = null; // Hoặc gọi PlayerProfile.Clear() nếu class bạn có hàm riêng
+            PlayerProfile.CurrentUser = null;
+            UpdateAuthButtons(); // Hoặc gọi PlayerProfile.Clear() nếu class bạn có hàm riêng
 
             // 2. Đóng toàn bộ panel con đang mở (Profile, JoinRoom, RoomWait)
             DeleteAccess();
@@ -243,7 +257,7 @@ namespace Battleship.Client
             }
             boxChat.Clear();
 
-            MessageBox.Show(message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ThemedBox.Show(message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             // 4. Bật lại popup đăng nhập ngay (xóa dòng này nếu bạn muốn ở lại Lobby mà không hiện popup)
             CheckLogin();
@@ -266,7 +280,6 @@ namespace Battleship.Client
             this.Controls.Add(chatPanel);
 
             // Gán sự kiện hiển thị khi bấm/focus vào boxChat
-            boxChat.Enter += TextBox1_Enter;
 
             // Ẩn khi click ra vùng trống trên Lobby
             this.Click += Lobby_Click;
@@ -291,8 +304,8 @@ namespace Battleship.Client
 
                 chatPanel.Controls.Add(msgLabel);
 
-                // Tự động hiển thị khung chat khi có tin nhắn mới tới
-                chatPanel.Visible = true;
+                // Khung chat đang đóng thì chỉ báo có tin mới ở chữ Chat
+                if (!_chatOpen) { _hasNewChat = true; lblChatToggle.Text = "Chat *"; }
 
                 chatPanel.ScrollControlIntoView(msgLabel);
             }));
@@ -365,7 +378,7 @@ namespace Battleship.Client
         {
             if (PlayerProfile.CurrentUser != null)
             {
-                MessageBox.Show("Bạn đã đăng nhập với tài khoản: " + PlayerProfile.Username, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ThemedBox.Show("Bạn đã đăng nhập với tài khoản: " + PlayerProfile.Username, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             CheckLogin();
@@ -375,7 +388,7 @@ namespace Battleship.Client
         {
             if (PlayerProfile.CurrentUser != null)
             {
-                MessageBox.Show("Hãy đăng xuất trước khi tạo tài khoản mới.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ThemedBox.Show("Hãy đăng xuất trước khi tạo tài khoản mới.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             using (Form popup = new Form())
@@ -387,6 +400,7 @@ namespace Battleship.Client
                 popup.StartPosition = FormStartPosition.CenterParent;
                 popup.BackColor = reg.BackColor;
                 if (popup.ShowDialog(this.FindForm()) == DialogResult.OK) isLoggedIn = true;
+                UpdateAuthButtons();
             }
         }
 
@@ -418,6 +432,7 @@ namespace Battleship.Client
 
                 // 4. Hiển thị Form căn giữa theo Form chính (Lobby)
                 DialogResult result = popupLogin.ShowDialog(this.FindForm());
+                UpdateAuthButtons();
 
                 if (result == DialogResult.OK)
                 {
@@ -461,12 +476,12 @@ namespace Battleship.Client
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Lỗi gửi yêu cầu tìm trận: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    ThemedBox.Show($"Lỗi gửi yêu cầu tìm trận: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             else
             {
-                MessageBox.Show("Chưa kết nối đến máy chủ!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ThemedBox.Show("Chưa kết nối đến máy chủ!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -496,12 +511,12 @@ namespace Battleship.Client
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Lỗi gửi yêu cầu tạo phòng: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    ThemedBox.Show($"Lỗi gửi yêu cầu tạo phòng: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             else
             {
-                MessageBox.Show("Mất kết nối với máy chủ!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ThemedBox.Show("Mất kết nối với máy chủ!", "Cảnh báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
                 this.Controls.Remove(pnlRoomWait);
                 pnlRoomWait.Dispose();
@@ -548,11 +563,11 @@ namespace Battleship.Client
         {
             if (PlayerProfile.CurrentUser == null)
             {
-                MessageBox.Show("Bạn chưa đăng nhập!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ThemedBox.Show("Bạn chưa đăng nhập!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
-            var confirm = MessageBox.Show(
+            var confirm = ThemedBox.Show(
                 "Bạn có chắc chắn muốn đăng xuất không?",
                 "Xác nhận đăng xuất",
                 MessageBoxButtons.YesNo,
@@ -580,7 +595,7 @@ namespace Battleship.Client
                 {
                     _isLoggingOut = false;
                     btnQuit.Enabled = true;
-                    MessageBox.Show($"Lỗi gửi yêu cầu đăng xuất: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    ThemedBox.Show($"Lỗi gửi yêu cầu đăng xuất: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
             else
@@ -609,23 +624,47 @@ namespace Battleship.Client
             pnlLeaderboard.BringToFront();
         }
 
-        private void TextBox1_Enter(object sender, EventArgs e)
+        private void OpenChat()
         {
-            if (chatPanel != null)
-            {
-                chatPanel.Visible = true;
-                chatPanel.BringToFront();
-            }
+            _chatOpen = true;
+            _hasNewChat = false;
+            lblChatToggle.Text = "Chat";
+            chatPanel.Visible = true;
+            boxChat.Visible = true;
+            chatPanel.BringToFront();
+            boxChat.BringToFront();
+            lblChatToggle.BringToFront();
+            boxChat.Focus();
         }
 
-        private void Lobby_Click(object sender, EventArgs e)
+        private void CloseChat()
         {
-            // Nếu bấm ra ngoài boxChat và chatPanel thì ẩn chatbox
-            if (chatPanel != null && !boxChat.Focused)
-            {
-                chatPanel.Visible = false;
-            }
+            _chatOpen = false;
+            if (chatPanel != null) chatPanel.Visible = false;
+            boxChat.Visible = false;
         }
+
+        // Bấm vào bất kỳ chỗ nào ngoài khung chat thì đóng chat
+        private void HookOutsideClick(Control root)
+        {
+            foreach (Control c in root.Controls)
+            {
+                if (c == chatPanel || c == boxChat || c == lblChatToggle) continue;
+                c.MouseDown += (s, e) => CloseChat();
+                HookOutsideClick(c);
+            }
+            if (root == this) this.MouseDown += (s, e) => CloseChat();
+        }
+
+        // Login / Sign Up chỉ hiện khi chưa đăng nhập
+        private void UpdateAuthButtons()
+        {
+            bool loggedOut = PlayerProfile.CurrentUser == null;
+            btnLogin.Visible = loggedOut;
+            btnSignUp.Visible = loggedOut;
+        }
+
+        private void Lobby_Click(object sender, EventArgs e) { CloseChat(); }
 
 
         protected override void OnPaint(PaintEventArgs e)
