@@ -84,6 +84,7 @@ namespace Battleship.Client
             panel9.SizeChanged += (s, e) => panel9.Invalidate();
             Applytheme();
             Theme.ApplyRetroFont(this);
+            ResponsiveScaler.Attach(this, new Size(978, 742)); // cho phép đổi kích thước cửa sổ
 
             this.Load += BattleshipDesign_Load;
             this.Disposed += BattleshipDesign_Disposed;
