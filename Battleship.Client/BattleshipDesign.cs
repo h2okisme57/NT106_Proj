@@ -1106,7 +1106,7 @@ namespace Battleship.Client
                 msgLabel.Text = $"[{sender}]: {content}";
                 msgLabel.BackColor = Color.Transparent;
                 msgLabel.ForeColor = Theme.Text;
-                msgLabel.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+                msgLabel.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
                 msgLabel.AutoSize = true;
                 msgLabel.MaximumSize = new Size(370, 0);
 

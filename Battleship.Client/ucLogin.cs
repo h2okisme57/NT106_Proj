@@ -108,7 +108,7 @@ namespace Battleship.Client
 
             // Dòng thông báo lỗi/trạng thái
             lblErrorTxt.BackColor = Color.Transparent;
-            lblErrorTxt.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+            lblErrorTxt.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
             lblErrorTxt.ForeColor = BalatroRed;
             lblErrorTxt.TextAlign = ContentAlignment.MiddleCenter;
         }
@@ -118,7 +118,7 @@ namespace Battleship.Client
             tb.BorderStyle = BorderStyle.None;
             tb.BackColor = BalatroInputBg;
             tb.ForeColor = BalatroMuted;
-            tb.Font = FontManager.GetFont(10.5f, FontStyle.Regular);
+            tb.Font = FontManager.GetVietnameseFont(10.5f, FontStyle.Regular);
             tb.Enter += (s, e) => this.Invalidate();
             tb.Leave += (s, e) => this.Invalidate();
         }

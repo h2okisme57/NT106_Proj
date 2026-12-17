@@ -296,7 +296,7 @@ namespace Battleship.Client
             {
                 Label msgLabel = new Label();
                 msgLabel.Text = $"[{sender}]: {content}";
-                msgLabel.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+                msgLabel.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
                 msgLabel.BackColor = Color.Transparent;
                 msgLabel.ForeColor = Color.White;
                 msgLabel.AutoSize = true;

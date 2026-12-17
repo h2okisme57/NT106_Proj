@@ -84,7 +84,7 @@ namespace Battleship.Client
             lblStatus.AutoSize = false;
             lblStatus.TextAlign = ContentAlignment.MiddleCenter;
             lblStatus.BackColor = Color.Transparent;
-            lblStatus.Font = FontManager.GetFont(8f, FontStyle.Regular);
+            lblStatus.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
             lblStatus.ForeColor = Theme.Muted;
             lblStatus.Text = "Ví dụ: tcp://0.tcp.ap.ngrok.io:14567";
             lblStatus.Bounds = new Rectangle(S(20), S(196), this.Width - S(40), S(36));

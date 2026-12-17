@@ -55,7 +55,7 @@ namespace Battleship.Client
             lblMessage.AutoSize = false;
             lblMessage.TextAlign = ContentAlignment.MiddleCenter;
             lblMessage.BackColor = Color.Transparent;
-            lblMessage.Font = FontManager.GetFont(8f, FontStyle.Regular);
+            lblMessage.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
             lblMessage.Bounds = new Rectangle(S(20), S(248), this.Width - S(40), S(22));
             this.Controls.Add(lblMessage);
 
