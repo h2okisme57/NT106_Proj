@@ -63,7 +63,7 @@ namespace Battleship.Client
             llblBack.AutoSize = false;
             llblBack.TextAlign = ContentAlignment.MiddleCenter;
             llblBack.BackColor = Color.Transparent;
-            llblBack.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+            llblBack.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
             llblBack.LinkBehavior = LinkBehavior.NeverUnderline;
             llblBack.LinkColor = llblBack.VisitedLinkColor = Theme.Gold;
             llblBack.ActiveLinkColor = Color.White;

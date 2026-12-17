@@ -21,6 +21,8 @@ namespace Battleship.Client
         private Profile pnlProfile;
         private frmLeaderboard pnlLeaderboard;
         private FlowLayoutPanel chatPanel;
+        private Button btnLogin;
+        private Button btnSignUp;
 
 
         // màu cho logo Battleship
@@ -53,6 +55,14 @@ namespace Battleship.Client
             this.Load += Lobby_Load;
             boxChat.KeyDown += boxChat_KeyDown;
 
+            // Hai nút đăng nhập / đăng ký ngay trên menu chính
+            btnLogin = new Button { Name = "btnLogin", Text = "Login", Location = new Point(0, 520), Size = new Size(344, 33), TabIndex = 11 };
+            btnLogin.Click += btnLogin_Click;
+            btnSignUp = new Button { Name = "btnSignUp", Text = "Sign Up", Location = new Point(0, 557), Size = new Size(344, 33), TabIndex = 12 };
+            btnSignUp.Click += btnSignUp_Click;
+            this.Controls.Add(btnLogin);
+            this.Controls.Add(btnSignUp);
+
             
         }
 
@@ -76,7 +86,9 @@ namespace Battleship.Client
                 if (ctrl is Button btn)
                 {
                     btn.UseCompatibleTextRendering = true;
-                    btn.Font = FontManager.GetFont(14f, FontStyle.Bold);
+                    // Bỏ khoảng trắng thừa và không dùng Bold giả: Bold làm đo sai độ rộng nên mất chữ cuối (Room, Board, Opponent)
+                    btn.Text = btn.Text.Trim();
+                    btn.Font = FontManager.GetFont(14f, FontStyle.Regular);
                     btn.FlatStyle = FlatStyle.Flat;
                     btn.BackColor = Color.Transparent;
                     btn.ForeColor = textColorBtn;
@@ -346,6 +358,35 @@ namespace Battleship.Client
                 this.Controls.Remove(pnlLeaderboard);
                 pnlLeaderboard.Dispose();
                 pnlLeaderboard = null;
+            }
+        }
+
+        private void btnLogin_Click(object sender, EventArgs e)
+        {
+            if (PlayerProfile.CurrentUser != null)
+            {
+                MessageBox.Show("Bạn đã đăng nhập với tài khoản: " + PlayerProfile.Username, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            CheckLogin();
+        }
+
+        private void btnSignUp_Click(object sender, EventArgs e)
+        {
+            if (PlayerProfile.CurrentUser != null)
+            {
+                MessageBox.Show("Hãy đăng xuất trước khi tạo tài khoản mới.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (Form popup = new Form())
+            {
+                var reg = new ucRegister { Location = new Point(0, 0) };
+                popup.Controls.Add(reg);
+                popup.ClientSize = reg.Size;
+                popup.FormBorderStyle = FormBorderStyle.None;
+                popup.StartPosition = FormStartPosition.CenterParent;
+                popup.BackColor = reg.BackColor;
+                if (popup.ShowDialog(this.FindForm()) == DialogResult.OK) isLoggedIn = true;
             }
         }
 
