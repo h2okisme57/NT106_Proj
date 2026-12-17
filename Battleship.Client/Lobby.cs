@@ -25,6 +25,7 @@ namespace Battleship.Client
         private Button btnSignUp;
         private Label lblChatToggle;
         private bool _chatOpen = false;
+        private ResponsiveScaler _scaler;
         private bool _hasNewChat = false;
 
 
@@ -47,10 +48,7 @@ namespace Battleship.Client
             this.Dock = DockStyle.None;
             this.Anchor = AnchorStyles.Top | AnchorStyles.Left;
 
-            // Khóa cứng kích thước UserControl
-            this.MinimumSize = LockedSize;
-            this.MaximumSize = LockedSize;
-            this.Size = LockedSize;
+            this.Size = LockedSize; // kích thước thiết kế; cửa sổ đổi cỡ thì ResponsiveScaler co giãn
 
             this.DoubleBuffered = true;
             this.SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
@@ -83,6 +81,8 @@ namespace Battleship.Client
             lblChatToggle.Font = FontManager.GetFont(14f, FontStyle.Regular);
             boxChat.Visible = false;
             HookOutsideClick(this);
+            _scaler = ResponsiveScaler.Attach(this, LockedSize);
+            this.Resize += (s, e) => Invalidate();
             UpdateAuthButtons();
 
             Color textColorBtn = ColorTranslator.FromHtml("#F4D35E");
@@ -296,7 +296,7 @@ namespace Battleship.Client
             {
                 Label msgLabel = new Label();
                 msgLabel.Text = $"[{sender}]: {content}";
-                msgLabel.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+                msgLabel.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
                 msgLabel.BackColor = Color.Transparent;
                 msgLabel.ForeColor = Color.White;
                 msgLabel.AutoSize = true;
@@ -686,7 +686,7 @@ namespace Battleship.Client
             using (var sf = CreateStringFormat(lblBattleshiptxt.TextAlign))
             {
                 // Đổi cỡ chữ từ pt sang px để GraphicsPath khớp kích thước với Label gốc
-                float emSize = g.DpiY * _logoFont.SizeInPoints / 72f;
+                float emSize = g.DpiY * _logoFont.SizeInPoints / 72f * (_scaler?.Scale ?? 1f);
                 RectangleF layoutRect = lblBattleshiptxt.Bounds;
 
                 path.AddString(lblBattleshiptxt.Text, _logoFont.FontFamily, (int)_logoFont.Style, emSize, layoutRect, sf);
