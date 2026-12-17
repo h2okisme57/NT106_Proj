@@ -937,7 +937,7 @@ namespace Battleship.Client
                 : $"Bạn đã thua trận.\nLý do: {reason}";
 
             AddChatMessage("Hệ thống", $"{title} - {reason}");
-            MessageBox.Show(message, title, MessageBoxButtons.OK,
+            ThemedBox.Show(message, title, MessageBoxButtons.OK,
                 isWinner ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
 
             CleanupAndLeaveRoom();

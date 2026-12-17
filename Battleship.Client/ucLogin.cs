@@ -47,6 +47,10 @@ namespace Battleship.Client
             Applytheme();
             AddForgotPasswordLink();
             Theme.ApplyRetroFont(this);
+            // Đặt lại sau ApplyRetroFont: phông pixel không có dấu tiếng Việt; Text trong Designer bị hỏng mã hóa nên gán lại ở đây
+            llblRegister.Text = "Chưa có tài khoản?";
+            llblRegister.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            llblForgot.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             this.Load += ucLogin_Load;
         }
 
@@ -69,7 +73,7 @@ namespace Battleship.Client
             StyleInputBox(boxPasswordTxt, new Point(95, 182), 355);
 
             // Link đăng ký
-            llblRegister.Font = FontManager.GetFont(8.5f, FontStyle.Regular);
+            llblRegister.Font = new Font("Segoe UI", 9F, FontStyle.Bold); // font pixel thiếu dấu tiếng Việt
             llblRegister.BackColor = Color.Transparent;
             llblRegister.LinkColor = BalatroCyan;
             llblRegister.ActiveLinkColor = Color.White;

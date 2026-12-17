@@ -274,7 +274,7 @@ namespace Battleship.Client
                 string reason = ExtractKickReason(packet.Payload);
                 RunOnUI(() =>
                 {
-                    MessageBox.Show(reason, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ThemedBox.Show(reason, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     CloseRoomWait();
                 });
             }
@@ -294,7 +294,7 @@ namespace Battleship.Client
                         RunOnUI(() =>
                         {
                             btnKick.Enabled = true;
-                            MessageBox.Show(err.Message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            ThemedBox.Show(err.Message, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         });
                     }
                 }
@@ -450,7 +450,7 @@ namespace Battleship.Client
         {
             if (string.IsNullOrEmpty(_guestName) || string.IsNullOrEmpty(_currentRoomId))
             {
-                MessageBox.Show("Cần đủ 2 người chơi mới có thể sẵn sàng!", "Thông báo",
+                ThemedBox.Show("Cần đủ 2 người chơi mới có thể sẵn sàng!", "Thông báo",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -482,7 +482,7 @@ namespace Battleship.Client
             // Chỉ người tạo phòng (_isHost == true) mới được phép kick
             if (!_isHost || string.IsNullOrEmpty(_guestName)) return;
 
-            var confirm = MessageBox.Show(
+            var confirm = ThemedBox.Show(
                 $"Bạn có chắc muốn đuổi {_guestName} khỏi phòng?",
                 "Xác nhận",
                 MessageBoxButtons.YesNo,
