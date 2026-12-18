@@ -1,167 +1,157 @@
 # NT106_Proj: Battleship Multiplayer
 
-Đồ án môn **Lập trình mạng căn bản (NT106)**, UIT. Game Battleship (Bắn tàu) hai người chơi qua mạng, **tự cài giao thức trên TCP thô** bằng C# .NET 8.
+Đồ án môn **Lập trình mạng căn bản (NT106.R11)** — Khoa Mạng máy tính và Truyền thông, Trường Đại học Công nghệ Thông tin (UIT – ĐHQG-HCM).  
+Giảng viên hướng dẫn: **Trần Hồng Nghi**.  
+Trò chơi bắn tàu (Battleship) đối kháng hai người chơi qua mạng, **tự thiết kế và cài đặt tầng giao thức trên TCP thuần** bằng C# .NET 8 và Windows Forms.
 
-| Thành viên | Phụ trách |
-|---|---|
-| Hoàng | Giao thức mạng, bảo mật, Supabase/REST, tích hợp |
-| Đức | Server, phòng đấu, luật trận |
-| Dũng | Giao diện WinForms, cơ sở dữ liệu |
+| Thành viên | MSSV | Phụ trách chính |
+|---|---|---|
+| **Nguyễn Minh Hoàng** (Nhóm trưởng) | 24520557 | Giao thức mạng, bắt tay, AES-128, BCrypt & chống dò mật khẩu, ghép trận, Supabase & REST, đo tải & tối ưu, kết nối lại bằng token, đóng gói, tích hợp |
+| **Nguyễn Anh Dũng** | 25520362 | Giao diện WinForms (Retro/CRT), tài khoản, quên mật khẩu, sảnh, chat, bảng xếp hạng, bàn cờ & trận đấu phía Client, màn hình Ngrok, kiểm thử Wireshark |
+| **Nguyễn Hiệp Đức** | 23520308 | Phiên kết nối, quản lý phòng & Kick, luật trận phía Server, đồng hồ lượt, heartbeat, hàng gửi riêng 1.000 gói, kiểm thử ngắt kết nối WinForms |
 
-## 1. Kiến trúc
+---
+
+## 1. Kiến trúc hệ thống
 
 ```mermaid
 flowchart LR
-    C["Client WinForms<br/>NetworkManager"] -- "TCP + AES-128<br/>cổng 8000" --> S["Server<br/>TcpServer → PacketRouter → Handler"]
+    C["Client WinForms<br/>NetworkManager"] -- "TCP + AES-128-CBC<br/>cổng 8000" --> S["Server (.NET 8)<br/>TcpServer → PacketRouter → Handler"]
     S -- "EF Core" --> DB[("PostgreSQL<br/>Supabase")]
-    S -. "EF Core (offline)" .-> LT[("SQLite<br/>battleship.db")]
-    C -. "HTTPS, chỉ đọc<br/>view leaderboard" .-> R["REST (PostgREST)"]
+    S -. "EF Core (dự phòng offline)" .-> LT[("SQLite<br/>battleship.db")]
+    S -. "SMTP STARTTLS (587)" .-> GM["Gmail SMTP<br/>(OTP đăng ký / quên MK)"]
+    C -. "HTTPS (dự phòng chỉ đọc)<br/>view leaderboard" .-> R["REST (PostgREST)"]
     R --> DB
 ```
 
-- **Nét liền**: đường chính (TCP, cơ sở dữ liệu). **Nét đứt**: đường phụ hoặc chưa làm xong.
-- Mỗi gói tin có dạng `[4 byte độ dài][AES(JSON{Type, Payload})]`. Gói đầu tiên là Handshake (kiểm tra phiên bản giao thức).
-- **Server nắm luật**: Client chỉ gửi yêu cầu và hiển thị kết quả, không tự quyết Hit/Miss.
-- Đăng nhập và chơi đi qua TCP. Client chỉ gọi REST để **đọc bảng xếp hạng**.
+- **Khung gói tin:** `[4 byte độ dài (Big-Endian)][IV 16 byte + AES-128-CBC(JSON{Type, Payload})]`.
+- **Bắt tay (Handshake):** Kiểm tra phiên bản giao thức ngay khi mở kết nối TCP.
+- **Server-Authoritative:** Server giữ toàn bộ đội hình hai bên và phán quyết trúng/hụt/chìm/đổi lượt/thắng thua; Client không biết vị trí tàu đối thủ.
+- **Độ tin cậy & chịu tải:** Mỗi phiên có hàng gửi riêng (`BoundedChannel` tối đa 1.000 gói), heartbeat `Ping`/`Pong` (5 s / 15 s), kết nối lại giữa trận bằng `ResumeToken` dùng một lần (giữ ván 15 s), và giới hạn số tác vụ băm BCrypt đồng thời bằng `SemaphoreSlim`.
 
 ### Cấu trúc thư mục
 | Thư mục | Nội dung |
 |---|---|
-| `Battleship.Shared/` | Giao thức dùng chung: `PacketType`, DTO, framing, handshake, AES |
-| `Battleship.Server/` | TCP Server, `PacketRouter`, các handler (Auth, Room, Chat, Matchmaking), EF Core, bảo mật |
-| `Battleship.Client/` | Giao diện WinForms, `NetworkManager` |
-| `docs/` | Kế hoạch, hướng dẫn Supabase, quy trình demo, slide, timeline |
+| `Battleship.Shared/` | Giao thức dùng chung: `PacketType`, DTOs, `PacketFraming`, `HandshakeHelper`, `CryptoHelper` |
+| `Battleship.Server/` | `TcpServer`, `ClientSession` (SendQueue + Heartbeat), `PacketRouter`, Handlers (Auth, PasswordReset, Room, Chat, Matchmaking, Friend), `RoomManager`, `PlayerBoard`, EF Core |
+| `Battleship.Client/` | Giao diện WinForms (phong cách Retro/CRT), `NetworkManager`, bàn cờ GDI+ `DoubleBuffered`, `ResponsiveScaler`, màn hình cấu hình Ngrok/LOCAL |
+| `publish/` | Bản đóng gói sẵn `win-x64` (`--self-contained`), kèm tệp `.bat` chạy nhanh |
+| `docs/` | Cấu hình SQL Supabase (`supabase_setup.sql`), script kiểm tra demo, tài liệu & slide |
 
-## 2. Cách khởi động hệ thống
+---
 
-### Yêu cầu
-- **Windows** (Client là WinForms), **.NET 8 SDK** trở lên. Kiểm tra: `dotnet --version`.
-- Git. Không cần cài cơ sở dữ liệu nếu chạy bằng SQLite.
+## 2. Hướng dẫn cài đặt và chạy
 
-### Bước 1: lấy code và build
-```bash
+### Cách 1: Chạy từ bản đóng gói sẵn (không cần cài .NET)
+Bản phát hành `win-x64` trong thư mục `publish/` (đóng gói bằng `dotnet publish -c Release -r win-x64 --self-contained`) chạy trực tiếp trên Windows 64-bit:
+- `publish\Chay_Server_SQLite.bat`: chạy Server dùng SQLite cục bộ (`battleship.db`), cổng `8000`.
+- `publish\Chay_Server_Supabase.bat`: chạy Server kết nối Supabase PostgreSQL (đọc biến môi trường).
+- `publish\Chay_Client.bat`: mở ứng dụng Client WinForms.
+
+### Cách 2: Biên dịch và chạy từ mã nguồn
+**Yêu cầu:** Windows, **.NET 8 SDK** (`dotnet --version`).
+
+```powershell
 git clone https://github.com/h2okisme57/NT106_Proj.git
 cd NT106_Proj
-git checkout main && git pull origin main
 dotnet build BattleshipNetwork.slnx
 ```
-Phải ra `0 Error(s)`.
 
-### Bước 2: chạy Server (cửa sổ 1)
-**Cách A: SQLite, chạy offline (khuyên dùng khi phát triển)**
-```powershell
-dotnet run --project Battleship.Server
-```
-Cửa sổ Server phải in `[DB] Đang dùng: SQLite (battleship.db)` rồi `Đang lắng nghe tại cổng 8000`. File `battleship.db` tự tạo ở thư mục chạy.
+**Chạy Server (Terminal 1):**
+- *Chế độ SQLite (offline, mặc định):*
+  ```powershell
+  $env:BATTLESHIP_DB = "sqlite"
+  dotnet run --project Battleship.Server
+  ```
+- *Chế độ Supabase (cloud) + Gmail SMTP (OTP thật):*
+  ```powershell
+  $env:BATTLESHIP_DB = "supabase"
+  $env:SUPABASE_DB_CONNECTION = "Host=...;Port=5432;Database=postgres;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true"
+  $env:SMTP_USER = "<email-gui-otp>@gmail.com"
+  $env:SMTP_PASSWORD = "<mat-khau-ung-dung-16-ky-tu>"
+  dotnet run --project Battleship.Server
+  ```
+  > **Lưu ý bảo mật:** Tuyệt đối không ghi chuỗi kết nối Supabase hoặc mật khẩu ứng dụng Gmail vào mã nguồn, file `.bat` hay commit lên Git.
 
-**Cách B: Supabase (cloud, dùng chung cả nhóm)**
-```powershell
-$env:BATTLESHIP_DB = "supabase"
-$env:SUPABASE_DB_CONNECTION = "<chuỗi kết nối Session pooler, hỏi Hoàng>"
-dotnet run --project Battleship.Server
-```
-Phải in `[DB] Đang dùng: Supabase (PostgreSQL)` và `Kết nối và kiểm tra bảng thành công`. Thiếu biến hoặc mất mạng thì Server báo lỗi và dừng; chuyển lại Cách A.
-
-> **Chuỗi kết nối chứa mật khẩu cơ sở dữ liệu: tuyệt đối không commit lên Git, không gửi vào nhóm chat chung.** Chi tiết dựng Supabase: [docs/HuongDan_Supabase_WebService.md](docs/HuongDan_Supabase_WebService.md).
-
-### Bước 3: chạy Client (cửa sổ 2, có thể mở thêm cửa sổ 3 để có hai người chơi)
+**Chạy Client (Terminal 2, mở thêm cửa sổ để có 2 người chơi):**
 ```powershell
 dotnet run --project Battleship.Client
 ```
-Client luôn kết nối tới `127.0.0.1:8000`, nên Server phải chạy **trước** và cùng máy. Muốn chạy hai Client cùng lúc, mở thêm một cửa sổ terminal và chạy lại lệnh.
 
-### Bước 4: thử nhanh
-1. Ở màn đăng nhập bấm **Chưa có tài khoản?** để đăng ký, tạo hai tài khoản (ví dụ `demo01`, `demo02`).
-2. Đăng nhập mỗi Client bằng một tài khoản. Vào được **Lobby** là thành công.
-3. Chat ở sảnh, thử tạo phòng / vào phòng, hoặc cả hai bấm **Find Opponent** để ghép trận tự động.
-4. Bấm **Leader Board** để xem bảng xếp hạng (cần mạng Internet).
+### Ba chế độ kết nối mạng
+1. **Một máy (Local):** Chạy Server, mở 2 cửa sổ Client và bấm **LOCAL (8000)** để nối `127.0.0.1:8000`.
+2. **Cùng mạng LAN:** Máy 1 chạy Server; máy 2 mở Client, nhập địa chỉ IP nội bộ máy 1 và cổng `8000`.
+3. **Hai máy khác mạng qua Internet (Ngrok):**
+   - Máy 1 chạy Server (Supabase hoặc SQLite) và mở tunnel ở Terminal 2:
+     ```powershell
+     ngrok tcp 8000
+     ```
+   - Ghi lại địa chỉ `tcp://<host>:<cổng>` (máy 1 vẫn có thể chơi bằng nút **LOCAL (8000)**).
+   - Máy 2 chạy Client, dán nguyên địa chỉ `tcp://<host>:<cổng>` (hoặc nhập số cổng) rồi kết nối.
 
-### Các lỗi hay gặp
-| Hiện tượng | Nguyên nhân và cách xử lý |
-|---|---|
-| Client báo "Không thể kết nối đến máy chủ" | Server chưa chạy, hoặc chạy sau Client. Chạy Server trước. |
-| Server báo cổng 8000 đang bị dùng | Còn một Server cũ chưa tắt. Đóng nó (Ctrl+C) rồi chạy lại. |
-| Đăng nhập sai 5 lần thì bị khóa | Đúng thiết kế: khóa 60 giây theo IP và theo tên. Đợi hết thời gian. |
-| Đăng ký 5 lần liên tiếp bị chặn | Giới hạn 5 lần mỗi 10 phút mỗi IP. Đợi hoặc khởi động lại Server. |
-| Server báo lỗi kết nối Supabase | Thiếu biến `SUPABASE_DB_CONNECTION` hoặc mất mạng. Dùng Cách A (SQLite). |
-| Build báo lỗi file bị khóa | Còn một Client/Server đang chạy. Đóng hết rồi build lại. |
+---
 
-## 3. Tính năng và tiến độ
+## 3. Tính năng đã hoàn thành (33 / 34 hạng mục)
 
 | Nhóm | Tính năng | Trạng thái |
 |---|---|---|
-| Tài khoản | Đăng ký, đăng nhập (BCrypt, khóa 5 lần sai), Online/Offline | Xong |
-| Tài khoản | Quên mật khẩu qua email (SMTP) | Xong (chưa thử gửi Gmail thật) |
-| Tài khoản | Đăng xuất | Xong |
-| Phòng | Tạo, vào, rời phòng bằng ID | Xong |
-| Phòng | Kick thành viên (chủ phòng) | Xong |
-| Ghép trận | Tìm trận ngẫu nhiên (Matchmaking) | Xong |
-| Giao tiếp | Chat sảnh | Xong |
-| Giao tiếp | Chat trong trận | Xong |
-| Gameplay | Xếp tàu, bắn theo lượt (30 giây mỗi lượt), tự xử thắng khi mất kết nối | Xong (không làm sương mù vì che ô sẽ khó nhìn các ô bắn trượt; chỉ không hiện tàu đối phương, Server chỉ báo Hit/Miss) |
-| Mạng | Heartbeat Ping/Pong 5 giây, ngắt phiên sau 15 giây im lặng | Xong |
-| Thống kê | Bảng xếp hạng (REST Supabase, hoặc qua Server khi dùng SQLite) | Xong |
-| Thống kê | Lưu lịch sử đấu, thắng, thua, điểm | Xong |
-| Bảo mật | AES-128-CBC, BCrypt, giới hạn đăng nhập và đăng ký | Xong |
-| Đặc biệt | Tối ưu hiệu năng và chịu tải nhiều người chơi | Xong (đo 29/11: 200 client, nửa số người đăng nhập xong nhanh hơn khoảng 55%) |
-| Triển khai | Ngrok, chơi giữa hai mạng khác nhau | Dở dang (đã có màn hình nhập địa chỉ Ngrok, chưa chạy thử hai máy hai mạng) |
-| Phiên | Kết nối lại giữa trận bằng token | Xong (giữ ván 15 giây, token dùng một lần, gửi bù phát lỡ; đã kiểm bằng Client giả lập) |
+| Tài khoản | Đăng ký có xác nhận email OTP, đăng nhập (BCrypt, khóa 60s khi sai 5 lần), Online/Offline | Hoàn thành |
+| Tài khoản | Quên mật khẩu qua Gmail SMTP (mã OTP 6 số, hiệu lực 10 phút) & Đăng xuất | Hoàn thành |
+| Phòng & Ghép trận | Tạo/vào/rời phòng bằng ID, chủ phòng Kick thành viên, ghép trận ngẫu nhiên có vé | Hoàn thành |
+| Giao tiếp | Chat sảnh (chống giả mạo tên người gửi) và Chat trong trận | Hoàn thành |
+| Trận đấu | Bàn 10×10 (5 tàu: 5, 4, 3, 3, 2), đặt/xoay tàu, bắn theo lượt, đồng hồ 30 giây | Hoàn thành |
+| Độ tin cậy | Heartbeat `Ping`/`Pong` (5 s / 15 s), kết nối lại giữa trận bằng `ResumeToken` (15 s, gửi bù phát lỡ) | Hoàn thành |
+| Hiệu năng | Hàng gửi riêng 1.000 gói (`BoundedChannel`), giới hạn BCrypt theo số nhân CPU (đo 200 Client: trung vị giảm ~55%, CPU giảm ~33%) | Hoàn thành |
+| Thống kê & CSDL | Lưu `Matches`, `MatchDetails`, cập nhật `Wins`/`Losses`/`Score`; bảng xếp hạng qua Server + dự phòng REST Supabase | Hoàn thành |
+| Bảo mật | AES-128-CBC (IV ngẫu nhiên mỗi gói), BCrypt, Rate Limiter, chặn gói chưa xác thực, phân quyền RLS (401) | Hoàn thành |
+| Triển khai | Đóng gói `win-x64` self-contained, kiểm thử 2 máy khác mạng (WiFi & 4G) qua Ngrok | Hoàn thành |
 
-Lịch chi tiết: [docs/Timeline_CapNhat_GiuaKy_final.xlsx](docs/Timeline_CapNhat_GiuaKy_final.xlsx). Cập nhật 07/12/2026. Mốc chính: đóng băng code **02/12**, sẵn sàng báo cáo từ **15/12/2026** (buổi học cuối 25/12/2026).
+*(Hạng mục duy nhất không triển khai: hiệu ứng sương mù — chủ động bỏ để giữ trực quan các ô đã bắn trượt; tàu đối phương vẫn hoàn toàn ẩn và Server chỉ báo trúng/hụt.)*
 
-## 4. Vòng đời trận đấu (Server-Authoritative State Machine)
+---
 
-Server giữ toàn bộ bản đồ và chỉ báo kết quả Hit/Miss cho Client; không nhận lệnh bắn ngoài lượt.
+## 4. Vòng đời trận đấu (State Machine)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> WAITING_FOR_PLAYERS: Khởi tạo phòng
-    WAITING_FOR_PLAYERS --> PLACEMENT_PHASE: Cả 2 Client đã vào phòng
-    PLACEMENT_PHASE --> READY_CHECK: Nhận PlaceShipsRequest
-    READY_CHECK --> TURN_BASED_PLAY: Cả 2 Client Ready (GameStart)
+    [*] --> WaitingForPlayers: Chủ phòng tạo phòng
+    WaitingForPlayers --> PlacementPhase: Người chơi thứ 2 vào phòng
+    PlacementPhase --> ReadyCheck: Nhận PlaceShipsRequest hợp lệ (đủ 5 tàu)
+    ReadyCheck --> TurnBasedPlay: Cả hai gửi PlayerReady (GameStart)
 
-    state TURN_BASED_PLAY {
-        [*] --> Player1_Turn
-        Player1_Turn --> Player1_Turn: P1 bắn trúng (Hit/Sunk), được bắn tiếp
-        Player1_Turn --> Player2_Turn: P1 bắn hụt, hoặc quá 30 giây
-        Player2_Turn --> Player2_Turn: P2 bắn trúng (Hit/Sunk), được bắn tiếp
-        Player2_Turn --> Player1_Turn: P2 bắn hụt, hoặc quá 30 giây
+    state TurnBasedPlay {
+        [*] --> ActiveTurn
+        ActiveTurn --> ActiveTurn: Trúng / Chìm (giữ lượt, đặt lại 30s)
+        ActiveTurn --> ActiveTurn: Hụt / Hết 30s (đổi lượt)
     }
 
-    TURN_BASED_PLAY --> GAME_OVER: Chìm tàu cuối cùng của một bên
-    TURN_BASED_PLAY --> TIMEOUT_HANDLING: Mất kết nối (SocketException)
-    TIMEOUT_HANDLING --> GAME_OVER: Xử thua người vi phạm
-    GAME_OVER --> [*]: Cập nhật CSDL và hủy phòng
+    TurnBasedPlay --> ReconnectWait: Một bên mất kết nối (tạm dừng, giữ ván 15s)
+    ReconnectWait --> TurnBasedPlay: Nối lại bằng ResumeToken (gửi bù phát lỡ)
+    ReconnectWait --> GameOver: Quá 15s không nối lại
+    TurnBasedPlay --> GameOver: Chìm tàu cuối hoặc bỏ cuộc
+    GameOver --> [*]: Lưu Matches, MatchDetails, cập nhật Users
 ```
 
-### Luật chuyển lượt (đã chốt)
-| Hành động | Kết quả từ Server | Lượt tiếp theo |
-|---|---|---|
-| Bắn tọa độ (X, Y) | Trúng (Hit) hoặc chìm (Sunk) | **Được bắn tiếp** (Server giữ nguyên `CurrentTurn`) |
-| Bắn tọa độ (X, Y) | Hụt (Miss) | **Đổi lượt** sang đối thủ |
-| Bắn chìm tàu cuối cùng của đối phương | Hết tàu | Chuyển thẳng sang `GAME_OVER` |
-| Quá 30 giây mỗi lượt | Hết giờ lượt hiện tại | Tự động đổi lượt |
-| Mất kết nối | Xử thua bên vi phạm | `GAME_OVER` |
+---
 
-Tên các trạng thái trong code (`RoomState`): `WaitingForPlayers`, `PlacementPhase`, `ReadyCheck`, `TurnBasedPlay`, `GameOver`.
+## 5. Bảo mật & Hạn chế đã biết
 
-Hiện đã có: `WaitingForPlayers` (tạo/vào phòng, ghép trận) và khung chuyển sang `PlacementPhase` khi đủ hai người. Từ `ReadyCheck` trở đi **đang phát triển** (xem timeline).
-
-## 5. Bảo mật
 | Lớp | Biện pháp |
 |---|---|
-| Đường truyền | AES-128-CBC, IV ngẫu nhiên mỗi gói |
-| Mật khẩu | BCrypt (có salt), không bao giờ lưu mật khẩu rõ |
-| Đăng nhập | Khóa 60 giây sau 5 lần sai (theo IP và theo tên); một tài khoản một phiên |
-| Đăng ký | Tối đa 5 lần mỗi 10 phút mỗi IP |
-| Phiên | Router chặn mọi gói (trừ đăng nhập, đăng ký) khi chưa đăng nhập |
-| Dữ liệu | Supabase RLS; khóa công khai chỉ đọc được view `leaderboard` |
+| Đường truyền | AES-128-CBC với IV ngẫu nhiên cho từng gói (đã kiểm chứng bằng Wireshark trên cổng 8000) |
+| Mật khẩu | BCrypt có salt (`$2a$11$...`), chạy băm giả chống dò tên tài khoản |
+| Chống dò & spam | Khóa 60s sau 5 lần đăng nhập sai (theo IP và tên); giới hạn 5 lần đăng ký/10 phút/IP; OTP hết hạn sau 10 phút, sai 5 lần hủy |
+| Phiên & Dữ liệu | Router chặn mọi gói cần xác thực khi chưa đăng nhập; một tài khoản một phiên; Supabase khóa quyền đọc trực tiếp bảng gốc (HTTP 401), chỉ mở view `leaderboard` |
 
-**Hạn chế đã biết:** khóa AES dùng chung, nằm trong ứng dụng, chưa trao đổi khóa khi kết nối. Hướng nâng cấp: TLS hoặc trao đổi khóa Diffie-Hellman.
+**Hạn chế:** Khóa AES cố định trong ứng dụng (chưa dùng TLS); trạng thái phòng và token lưu trong bộ nhớ trên một Server đơn lẻ; khi hộp thông báo thắng/thua để mở quá 15 giây thì Server ngắt theo heartbeat trong khi giao diện Client vẫn hiện như đang đăng nhập.
 
-## 6. Tài liệu
-- [docs/QuyTrinh_Demo.md](docs/QuyTrinh_Demo.md): quy trình demo từng bước
-- [docs/HuongDan_Supabase_WebService.md](docs/HuongDan_Supabase_WebService.md): dựng Supabase và REST
-- [docs/KichBan_Thuyet_Trinh.md](docs/KichBan_Thuyet_Trinh.md): kịch bản thuyết trình
-- [docs/slides/](docs/slides/): slide báo cáo (LaTeX, biên dịch bằng XeLaTeX)
-- [docs/supabase_setup.sql](docs/supabase_setup.sql): SQL tạo bảng, view, RLS
+---
+
+## 6. Xử lý sự cố thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Client báo không kết nối được máy chủ | Chạy Server trước rồi mới mở Client; kiểm tra đúng địa chỉ/cổng Ngrok |
+| Server báo cổng 8000 đang bận | Đóng tiến trình `Battleship.Server` cũ rồi chạy lại |
+| Không kết nối được Supabase (mất mạng / chặn cổng 5432) | Chuyển sang chạy `Chay_Server_SQLite.bat` (hoặc đặt `$env:BATTLESHIP_DB = "sqlite"`) |
+| Không gửi được OTP qua Gmail | Kiểm tra đã đặt `SMTP_USER` và `SMTP_PASSWORD` (App Password 16 ký tự, không phải mật khẩu đăng nhập Gmail) |
