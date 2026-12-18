@@ -7,7 +7,7 @@ Trò chơi bắn tàu (Battleship) đối kháng hai người chơi qua mạng, 
 | Thành viên | MSSV | Phụ trách chính |
 |---|---|---|
 | **Nguyễn Minh Hoàng** (Nhóm trưởng) | 24520557 | Giao thức mạng, bắt tay, AES-128, BCrypt & chống dò mật khẩu, ghép trận, Supabase & REST, đo tải & tối ưu, kết nối lại bằng token, đóng gói, tích hợp |
-| **Nguyễn Anh Dũng** | 25520362 | Giao diện WinForms (Retro/CRT), tài khoản, quên mật khẩu, sảnh, chat, bảng xếp hạng, bàn cờ & trận đấu phía Client, màn hình Ngrok, kiểm thử Wireshark |
+| **Nguyễn Anh Dũng** | 25520362 | Giao diện WinForms (Retro/CRT), tài khoản, quên mật khẩu, sảnh, chat, bảng xếp hạng, bàn cờ & trận đấu phía Client, màn hình nhập địa chỉ tunnel (Pinggy), kiểm thử Wireshark |
 | **Nguyễn Hiệp Đức** | 23520308 | Phiên kết nối, quản lý phòng & Kick, luật trận phía Server, đồng hồ lượt, heartbeat, hàng gửi riêng 1.000 gói, kiểm thử ngắt kết nối WinForms |
 
 ---
@@ -34,7 +34,7 @@ flowchart LR
 |---|---|
 | `Battleship.Shared/` | Giao thức dùng chung: `PacketType`, DTOs, `PacketFraming`, `HandshakeHelper`, `CryptoHelper` |
 | `Battleship.Server/` | `TcpServer`, `ClientSession` (SendQueue + Heartbeat), `PacketRouter`, Handlers (Auth, PasswordReset, Room, Chat, Matchmaking, Friend), `RoomManager`, `PlayerBoard`, EF Core |
-| `Battleship.Client/` | Giao diện WinForms (phong cách Retro/CRT), `NetworkManager`, bàn cờ GDI+ `DoubleBuffered`, `ResponsiveScaler`, màn hình cấu hình Ngrok/LOCAL |
+| `Battleship.Client/` | Giao diện WinForms (phong cách Retro/CRT), `NetworkManager`, bàn cờ GDI+ `DoubleBuffered`, `ResponsiveScaler`, màn hình cấu hình Pinggy/LOCAL |
 | `publish/` | Bản đóng gói sẵn `win-x64` (`--self-contained`), kèm tệp `.bat` chạy nhanh |
 | `docs/` | Cấu hình SQL Supabase (`supabase_setup.sql`), script kiểm tra demo, tài liệu & slide |
 
@@ -81,13 +81,14 @@ dotnet run --project Battleship.Client
 ### Ba chế độ kết nối mạng
 1. **Một máy (Local):** Chạy Server, mở 2 cửa sổ Client và bấm **LOCAL (8000)** để nối `127.0.0.1:8000`.
 2. **Cùng mạng LAN:** Máy 1 chạy Server; máy 2 mở Client, nhập địa chỉ IP nội bộ máy 1 và cổng `8000`.
-3. **Hai máy khác mạng qua Internet (Ngrok):**
-   - Máy 1 chạy Server (Supabase hoặc SQLite) và mở tunnel ở Terminal 2:
+3. **Hai máy khác mạng qua Internet (Pinggy TCP Tunnel):**
+   - Máy 1 chạy Server (Supabase hoặc SQLite) và mở tunnel ở Terminal 2 (dùng sẵn `ssh` trên Windows, không cần cài app hay thẻ):
      ```powershell
-     ngrok tcp 8000
+     ssh -p 443 -R0:localhost:8000 tcp@a.pinggy.io
      ```
+     *(Hỏi mật khẩu thì bấm Enter bỏ trống.)*
    - Ghi lại địa chỉ `tcp://<host>:<cổng>` (máy 1 vẫn có thể chơi bằng nút **LOCAL (8000)**).
-   - Máy 2 chạy Client, dán nguyên địa chỉ `tcp://<host>:<cổng>` (hoặc nhập số cổng) rồi kết nối.
+   - Máy 2 chạy Client, dán nguyên địa chỉ `tcp://<host>:<cổng>` rồi kết nối.
 
 ---
 
@@ -104,7 +105,7 @@ dotnet run --project Battleship.Client
 | Hiệu năng | Hàng gửi riêng 1.000 gói (`BoundedChannel`), giới hạn BCrypt theo số nhân CPU (đo 200 Client: trung vị giảm ~55%, CPU giảm ~33%) | Hoàn thành |
 | Thống kê & CSDL | Lưu `Matches`, `MatchDetails`, cập nhật `Wins`/`Losses`/`Score`; bảng xếp hạng qua Server + dự phòng REST Supabase | Hoàn thành |
 | Bảo mật | AES-128-CBC (IV ngẫu nhiên mỗi gói), BCrypt, Rate Limiter, chặn gói chưa xác thực, phân quyền RLS (401) | Hoàn thành |
-| Triển khai | Đóng gói `win-x64` self-contained, kiểm thử 2 máy khác mạng (WiFi & 4G) qua Ngrok | Hoàn thành |
+| Triển khai | Đóng gói `win-x64` self-contained, kiểm thử 2 máy khác mạng (WiFi & 4G) qua Pinggy TCP Tunnel | Hoàn thành |
 
 *(Hạng mục duy nhất không triển khai: hiệu ứng sương mù — chủ động bỏ để giữ trực quan các ô đã bắn trượt; tàu đối phương vẫn hoàn toàn ẩn và Server chỉ báo trúng/hụt.)*
 
@@ -151,7 +152,7 @@ stateDiagram-v2
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Client báo không kết nối được máy chủ | Chạy Server trước rồi mới mở Client; kiểm tra đúng địa chỉ/cổng Ngrok |
+| Client báo không kết nối được máy chủ | Chạy Server trước rồi mới mở Client; kiểm tra đúng địa chỉ/cổng Pinggy |
 | Server báo cổng 8000 đang bận | Đóng tiến trình `Battleship.Server` cũ rồi chạy lại |
 | Không kết nối được Supabase (mất mạng / chặn cổng 5432) | Chuyển sang chạy `Chay_Server_SQLite.bat` (hoặc đặt `$env:BATTLESHIP_DB = "sqlite"`) |
 | Không gửi được OTP qua Gmail | Kiểm tra đã đặt `SMTP_USER` và `SMTP_PASSWORD` (App Password 16 ký tự, không phải mật khẩu đăng nhập Gmail) |
