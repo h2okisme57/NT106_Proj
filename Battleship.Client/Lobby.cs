@@ -134,7 +134,7 @@ namespace Battleship.Client
                     NetworkManager.Instance.OnPacketReceived += NetworkManager_OnPacketReceived;
                 }
 
-                // Nếu muốn mở luôn bảng đăng nhập ngay sau khi nối ngrok thành công:
+                // Nếu muốn mở luôn bảng đăng nhập ngay sau khi nối tunnel Pinggy thành công:
                 if (NetworkManager.Instance != null && NetworkManager.Instance.IsConnected)
                 {
                     CheckLogin();

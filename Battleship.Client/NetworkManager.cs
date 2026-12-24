@@ -100,6 +100,15 @@ namespace Battleship.Client
                             continue;
                         }
 
+                        // Server xoay token nối lại định kỳ: cập nhật ngay token đang lưu, không cần màn hình nào xử lý.
+                        if (packet.Type == PacketType.ResumeTokenUpdate)
+                        {
+                            var upd = packet.DeserializePayload<ResumeTokenUpdateDto>();
+                            if (upd != null && !string.IsNullOrEmpty(upd.ResumeToken) && PlayerProfile.CurrentUser != null)
+                                PlayerProfile.CurrentUser.ResumeToken = upd.ResumeToken;
+                            continue;
+                        }
+
                         // Cất vào bộ đệm trước, rồi mới báo sự kiện
                         lock (_recentLock)
                         {
@@ -232,17 +241,18 @@ namespace Battleship.Client
 
 
         /// <summary>
-        /// Phân tích chuỗi đầu vào thành host và port. Nếu chỉ nhập số port, sẽ ghép với host ngrok mặc định.
+        /// Phân tích chuỗi đầu vào thành host và port. Host Pinggy đổi mỗi lần chạy nên không có host mặc định:
+        /// nếu chỉ nhập số port thì báo lỗi, người dùng phải nhập đủ tcp://host:port.
         /// </summary>
-        public static (string Host, int Port) ParseEndpoint(string rawInput, string defaultHost = "0.tcp.ap.ngrok.io")
+        public static (string Host, int Port) ParseEndpoint(string rawInput)
         {
             string text = (rawInput ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(text))
                 return ("127.0.0.1", 8000);
 
-            // Nếu chỉ nhập số port (ví dụ: 14567) -> ghép với host ngrok mặc định
-            if (int.TryParse(text, out int onlyPort) && onlyPort > 0 && onlyPort <= 65535)
-                return (defaultHost, onlyPort);
+            // Chỉ nhập số port (ví dụ: 14567): thiếu host Pinggy nên không thể kết nối
+            if (int.TryParse(text, out _))
+                throw new FormatException("Thiếu địa chỉ máy chủ. Nhập đủ dạng tcp://xxx.run.pinggy-free.link:14567");
 
             if (!text.Contains("://"))
                 text = "tcp://" + text;
@@ -253,7 +263,7 @@ namespace Battleship.Client
                 return (uri.Host, port);
             }
 
-            throw new FormatException("Địa chỉ không hợp lệ (ví dụ: tcp://0.tcp.ap.ngrok.io:14567 hoặc 14567).");
+            throw new FormatException("Địa chỉ không hợp lệ (ví dụ: tcp://xxx.run.pinggy-free.link:14567).");
         }
     }
 }

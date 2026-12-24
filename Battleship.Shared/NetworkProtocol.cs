@@ -58,7 +58,9 @@ public enum PacketType
     OpponentReconnected,        // đối thủ đã nối lại
     // ----- Xác nhận email khi đăng ký (OTP) -----
     VerifyRegisterRequest,      // gửi tên + mã 6 số nhận qua email
-    VerifyRegisterResponse
+    VerifyRegisterResponse,
+    // ----- Xoay token nối lại định kỳ (Server -> Client, chỉ gửi cho phiên đã đăng nhập) -----
+    ResumeTokenUpdate
 }
 
 public class Packet

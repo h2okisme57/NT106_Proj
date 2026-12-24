@@ -384,6 +384,14 @@ public class TcpServer
                     }
 
                     _ = session.SendAsync(pingPacket);
+
+                    // Xoay token nối lại định kỳ: sinh token mới, token cũ còn dùng được thêm một ngưỡng ngắn.
+                    if (ResumeTokens.ShouldRotate(session, nowUtc))
+                    {
+                        string rotated = ResumeTokens.Rotate(session);
+                        _ = session.SendAsync(Packet.Create(PacketType.ResumeTokenUpdate,
+                            new ResumeTokenUpdateDto { ResumeToken = rotated }));
+                    }
                 }
             }
         }

@@ -30,6 +30,12 @@ public class ReconnectResponseDto
     public List<ShotResultDto> MissedShots { get; set; } = new();
 }
 
+// Server tự đổi token nối lại định kỳ cho phiên đang đăng nhập và báo cho Client qua gói này (ResumeTokenUpdate).
+public class ResumeTokenUpdateDto
+{
+    public string ResumeToken { get; set; } = string.Empty;
+}
+
 // Gửi cho người còn lại: đối thủ đang nối lại (OpponentReconnecting) hoặc đã nối lại (OpponentReconnected).
 public class OpponentReconnectDto
 {
