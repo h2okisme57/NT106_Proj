@@ -28,7 +28,7 @@ namespace Battleship.Client
 
             this.Controls.Add(new Label
             {
-                Text = "KẾT NỐI SERVER (NGROK)",
+                Text = "KẾT NỐI SERVER (PINGGY)",
                 Font = FontManager.GetFont(12.5f, FontStyle.Bold),
                 ForeColor = Theme.Gold,
                 BackColor = Color.Transparent,
@@ -39,7 +39,7 @@ namespace Battleship.Client
 
             this.Controls.Add(new Label
             {
-                Text = "Nhập địa chỉ Ngrok (tcp://... :port) hoặc số Port:",
+                Text = "Nhập địa chỉ Pinggy (tcp://... :port) hoặc số Port:",
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 Font = FontManager.GetFont(8.5f, FontStyle.Regular),
@@ -49,7 +49,7 @@ namespace Battleship.Client
 
             Theme.StyleTextBox(txtEndpoint, 9.5f);
             txtEndpoint.ForeColor = Theme.Text;
-            txtEndpoint.Text = "tcp://0.tcp.ap.ngrok.io:";
+            txtEndpoint.Text = "tcp://";
             txtEndpoint.Bounds = new Rectangle(S(42), S(82), this.Width - S(84), S(28));
             txtEndpoint.Enter += (s, e) => this.Invalidate();
             txtEndpoint.Leave += (s, e) => this.Invalidate();
@@ -63,7 +63,7 @@ namespace Battleship.Client
             };
             this.Controls.Add(txtEndpoint);
 
-            // Nút kết nối Ngrok
+            // Nút kết nối Pinggy
             btnConnect.Text = "KẾT NỐI";
             btnConnect.Bounds = new Rectangle(S(42), S(132), S(195), S(40));
             Theme.StyleButton(btnConnect, Theme.Cyan, Theme.CyanDark, 9.5f);
@@ -86,7 +86,7 @@ namespace Battleship.Client
             lblStatus.BackColor = Color.Transparent;
             lblStatus.Font = FontManager.GetVietnameseFont(9f, FontStyle.Regular);
             lblStatus.ForeColor = Theme.Muted;
-            lblStatus.Text = "Ví dụ: tcp://0.tcp.ap.ngrok.io:14567";
+            lblStatus.Text = "Ví dụ: tcp://xxx.run.pinggy-free.link:14567";
             lblStatus.Bounds = new Rectangle(S(20), S(196), this.Width - S(40), S(36));
             this.Controls.Add(lblStatus);
 

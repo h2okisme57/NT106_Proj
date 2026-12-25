@@ -49,12 +49,54 @@ namespace Battleship.Server
             }
         }
 
+        // ---- Số liệu quan sát (cho công cụ đo; chỉ đọc, không ảnh hưởng luồng xử lý) ----
+        public int QueueDepth => _sendChannel.Reader.Count;      // số gói đang chờ trong hàng gửi riêng của phiên
+        public int QueueCapacity => MaxSendQueueCapacity;
+        public long EnqueuedCount;   // tổng số gói đã đưa vào hàng (tích lũy)
+        public long SentCount;       // tổng số gói đã ghi xuống mạng
+        public long ReceivedCount;   // tổng số gói đã nhận từ Client
+        public int PeakDepth;        // độ sâu hàng cao nhất từng đạt
+        public event Action<ClientSession, Packet>? OnPacketObserved;   // Client -> Server (chỉ để quan sát)
+        public event Action<ClientSession, Packet, int>? OnPacketSent;  // Server -> Client, kèm độ sâu hàng lúc gửi
+
         public string UserId { get; set; } = ""; // string cho khớp User.Id
         public bool IsLoggedIn { get; set; } = false;
 
         // Token dùng một lần để nối lại đúng trận nếu rớt mạng giữa trận (mục 4.9).
         // Cấp lúc đăng nhập, xóa khi đăng xuất.
-        public string? ResumeToken { get; set; }
+        // Mỗi lần gán token mới thì ghi lại thời điểm cấp (ResumeTokenIssuedUtc) để tính hạn dùng.
+        private string? _resumeToken;
+        public string? ResumeToken
+        {
+            get => _resumeToken;
+            set
+            {
+                _resumeToken = value;
+                ResumeTokenIssuedUtc = DateTime.UtcNow;
+                if (value == null) ClearPreviousResumeToken();   // đăng xuất / hết hạn / đã dùng thì token cũ cũng bỏ
+            }
+        }
+        public DateTime ResumeTokenIssuedUtc { get; private set; } = DateTime.UtcNow;
+
+        // Xoay token định kỳ: token cũ còn dùng được thêm một ngưỡng ngắn (đến PreviousResumeValidUntilUtc),
+        // phòng khi gói ResumeTokenUpdate bị rớt nên Client vẫn đang giữ token cũ.
+        public string? PreviousResumeToken { get; private set; }
+        public DateTime PreviousResumeValidUntilUtc { get; private set; }
+
+        public string RotateResumeToken(string newToken, TimeSpan previousGrace)
+        {
+            var old = _resumeToken;
+            ResumeToken = newToken;   // setter ghi lại mốc cấp mới
+            PreviousResumeToken = old;
+            PreviousResumeValidUntilUtc = DateTime.UtcNow + previousGrace;
+            return newToken;
+        }
+
+        private void ClearPreviousResumeToken()
+        {
+            PreviousResumeToken = null;
+            PreviousResumeValidUntilUtc = default;
+        }
 
         public void MarkPongReceived()
             => Interlocked.Exchange(ref _lastPongTicks, DateTime.UtcNow.Ticks);
@@ -98,6 +140,9 @@ namespace Battleship.Server
                         Console.WriteLine($"[Session {SessionId}] Client đóng kết nối bình thường.");
                         break;
                     }
+
+                    Interlocked.Increment(ref ReceivedCount);
+                    OnPacketObserved?.Invoke(this, packet);
 
                     // Chuyển gói đã parse cho Router xử lý
                     var handler = OnPacketReceived;
@@ -143,6 +188,12 @@ namespace Battleship.Server
             {
                 ForceDisconnect($"Hàng đợi gửi đầy ({MaxSendQueueCapacity} gói) - client chậm");
             }
+            else
+            {
+                Interlocked.Increment(ref EnqueuedCount);
+                int d = _sendChannel.Reader.Count;
+                if (d > PeakDepth) PeakDepth = d;
+            }
 
             return Task.CompletedTask;
         }
@@ -155,6 +206,8 @@ namespace Battleship.Server
                 await foreach (var packet in _sendChannel.Reader.ReadAllAsync(ct))
                 {
                     await PacketFraming.SendPacketAsync(_stream, packet, ct);
+                    Interlocked.Increment(ref SentCount);
+                    OnPacketSent?.Invoke(this, packet, _sendChannel.Reader.Count);
                 }
             }
             catch (OperationCanceledException)

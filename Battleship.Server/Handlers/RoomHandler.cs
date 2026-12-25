@@ -936,10 +936,15 @@ namespace Battleship.Server.Handlers
                 {
                     failMessage = "Ván đã kết thúc.";
                 }
-                else if (!ResumeTokens.Matches(oldSession.ResumeToken, dto.ResumeToken) ||
+                else if (!ResumeTokens.Matches(oldSession, dto.ResumeToken) ||
                          !string.Equals(oldSession.Username, dto.Username.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     failMessage = "Token nối lại không đúng.";
+                }
+                else if (ResumeTokens.IsExpired(oldSession))
+                {
+                    oldSession.ResumeToken = null;   // hết hạn thì vô hiệu luôn
+                    failMessage = "Token nối lại đã hết hạn.";
                 }
                 else if (!OnlineUsers.TryLogin(oldSession.Username!, session))
                 {
